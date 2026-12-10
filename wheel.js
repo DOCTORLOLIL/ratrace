@@ -50,9 +50,9 @@ function Wheel(el, C, colors) {
       const p = S.players[S.cur], pv = prev[S.cur];
       if (pv.fast !== p.fast) { this.sync(S); return done && done(); }
       build(p.fast); bub.hidden = true; highlight(null);
-      const steps = S.dice.reduce((a, b) => a + b, 0), from = rot, to = rot - steps * 360 / nTiles, s0 = spin;
+      const steps = S.dice.reduce((a, b) => a + b, 0), from = rot, to = rot - steps * 360 - steps * 360 / nTiles, s0 = spin;
       mouse.classList.add('run');
-      await anim(Math.min(1500, 320 + steps * 170), k => { const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; rot = from + (to - from) * e; setRot(); spin = s0 - steps * 60 * e; spokes.setAttribute('transform', `rotate(${spin} 200 205)`); });
+      await anim(Math.min(2600, 900 + steps * 280), k => { const e = 1 - Math.pow(1 - k, 3); rot = from + (to - from) * e; setRot(); spin = s0 - steps * 300 * e; spokes.setAttribute('transform', `rotate(${spin} 200 205)`); });
       mouse.classList.remove('run'); lastKey = S.cur + ':' + p.pos; dots(S); highlight(0);
       const t = p.fast ? C.ft_board[p.pos].t : C.board[p.pos]; showBubble(t);
       setTimeout(() => done && done(), reduce ? 0 : 650);
