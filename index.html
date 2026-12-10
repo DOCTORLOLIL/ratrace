@@ -45,11 +45,12 @@ input,select{font:inherit;font-size:16px;min-height:42px;padding:6px 10px;border
 .bub::after{content:'';position:absolute;bottom:-12px;left:50%;margin-left:-10px;border:10px solid transparent;border-top-color:#fff;border-bottom:0}
 .bub.pop{animation:bpop .45s cubic-bezier(.3,1.8,.5,1)}@keyframes bpop{from{transform:translate(-50%,-60%) scale(.2);opacity:0}}
 #stage{padding-top:70px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#f2b705;color:#2b2000;font-weight:900;padding:10px 18px;border-radius:14px;z-index:60;box-shadow:0 8px 24px #0005;animation:tpop .4s cubic-bezier(.3,1.8,.5,1)}@keyframes tpop{from{transform:translate(-50%,30px);opacity:0}}
 .setup .pr{display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:6px;margin-bottom:6px}
 </style>
 </head>
 <body>
-<div class="top"><b>מרוץ העכברים · גרסת בדיקה</b><span id="status"></span></div>
+<div class="top"><b>מרוץ העכברים · גרסת בדיקה</b><span id="status"></span><button class="btn ghost" id="mute" style="min-height:36px;color:#fff;border-color:#ffffff55">צליל</button></div>
 <div id="stage" hidden></div>
 <main class="wrap" id="app"></main>
 <script src="content/base.js"></script>
@@ -65,7 +66,16 @@ const SPN={opp:'הזדמנות',doodad:'הוצאה',market:'שוק',pay:'משכ�
 const FTN={deal:'עסק',dream:'חלום',cfday:'יום תזרים',charity:'צדקה',lawsuit:'תביעה',audit:'ביקורת מס',divorce:'גירושין',health:'בריאות',partner:'שותף רע',repairs:'תיקונים'};
 let S=null,err='',botTimer=null,V=null,busy=false;const stage=document.getElementById('stage');
 let D=null;
-function doAct(fn){if(busy)return;D=JSON.parse(JSON.stringify(S));const prev=S.players.map(p=>({pos:p.pos,fast:p.fast}));const ph=S.phase;fn();const cp=S.players[S.cur];if(V&&ph==='roll'&&S.dice.length&&!cp.fast&&!prev[S.cur].fast){busy=true;render();V.play(S,prev,()=>{busy=false;render()})}else{if(V)V.sync(S);render()}}
+let AC=null,muted=false;try{muted=localStorage.getItem('rr.mute')==='1'}catch(e){}
+function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return null}}if(AC.state==='suspended')AC.resume();return AC}
+document.addEventListener('pointerdown',()=>ac(),{once:true});
+function tone(f,t0,d,type,g){const a=ac();if(!a)return;const t=a.currentTime+t0,o=a.createOscillator(),v=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g||.2,t+.01);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v);v.connect(a.destination);o.start(t);o.stop(t+d+.05)}
+const SND={coin:()=>[1319,1760,2093,2637].forEach((f,i)=>tone(f,i*.07,.28,'triangle',.16)),ding:()=>{tone(1568,0,.7,'sine',.25);tone(2093,.13,.9,'sine',.18)},lose:()=>[392,349,311,262].forEach((f,i)=>tone(f,i*.15,.32,'sawtooth',.07)),jackpot:()=>{[523,659,784,1047,784,1047,1319,1568].forEach((f,i)=>tone(f,i*.11,.32,'square',.07))},tick:()=>tone(2400,0,.03,'square',.03)};
+let lastTick=0;function play(n){if(muted)return;if(n==='tick'){const t=performance.now();if(t-lastTick<45)return;lastTick=t}try{SND[n]&&SND[n]()}catch(e){}}
+window.RRplay=play;
+function soundsFor(entries){const t=entries.map(e=>e.text).join('|');if(/ניצח|יצא ממרוץ/.test(t))return play('jackpot');if(/הוצאה מותרת|פיטורים|נזק|תביעה|גירושין|ביקורת/.test(t))play('lose');else if(/משכורת|יום תזרים|מכר|נמכרה/.test(t))play('coin');if(/הלוואה מהבנק/.test(t))setTimeout(()=>play('ding'),250)}
+function toast(msg){const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.append(d);setTimeout(()=>d.remove(),2600)}
+function doAct(fn){if(busy)return;D=JSON.parse(JSON.stringify(S));const lb=S.log.length,who=S.players[S.cur].id;const after=()=>{const ne=S.log.slice(lb);soundsFor(ne);const pd=ne.filter(e=>e.text==='יום משכורת'&&e.p===who);if(pd.length)toast('עברת במשכורת: '+S2(pd.reduce((s,e)=>s+e.amt,0)))};const prev=S.players.map(p=>({pos:p.pos,fast:p.fast}));const ph=S.phase;fn();const cp=S.players[S.cur];if(V&&ph==='roll'&&S.dice.length&&!cp.fast&&!prev[S.cur].fast){busy=true;render();V.play(S,prev,()=>{busy=false;render();after()})}else{if(V)V.sync(S);render();after()}}
 
 function setup(){app.innerHTML=`<div class="panel setup"><h3>משחק חדש</h3><div id="rows"></div><div class="row"><button class="btn ghost" id="add">+ שחקן</button><button class="btn" id="go">התחלה</button></div><p class="small">גרסת בדיקה של מנוע המשחק. התוכן זמני (שמות כלליים, סכומים מאוזנים).</p></div>`;
 const rows=document.getElementById('rows');let n=0;
@@ -77,7 +87,7 @@ document.getElementById('go').onclick=()=>{const defs=[...rows.children].map((r,
 function cardHTML(){if(!S.card)return'';const k=S.card.deck;
 if(k==='small'||k==='big'){const d=C[k].find(x=>x.id===S.card.id);
  if(d.kind==='asset')return `<div class="card"><b>${k==='small'?'עסקה קטנה':'עסקה גדולה'}: ${esc(d.name)}</b><br>מחיר <span class="m">${M(d.cost)}</span> · מקדמה <span class="m">${M(d.down)}</span> · משכנתא <span class="m">${M(d.mort)}</span> · תזרים <span class="m">${S2(d.cf)}</span>${d.units>1?' · '+d.units+' יחידות':''}${d.resale?`<br><span class="small">שווי מכירה אפשרי: ${M(d.resale[0])}–${M(d.resale[1])}</span>`:''}</div>`;
- if(d.sym&&d.price)return `<div class="card"><b>${{stock:'מניה',fund:'קרן',pref:'מניית בכורה',bond:'פיקדון'}[d.kind]} ${esc(d.sym)}</b>: <span class="m">${M(d.price)}</span>${d.low?` · טווח <span class="m">${M(d.low)}–${M(d.high)}</span>`:''}${d.div?' · דיבידנד '+M(d.div)+' ליחידה':''}<br><span class="small">${d.buy==='everyone'?'כולם יכולים לקנות ולמכור':'רק מי שמשך קונה, כולם יכולים למכור'}</span></div>`;
+ if(d.sym&&d.price){const cp=S.players[S.cur],hold=cp.stocks.filter(x=>x.sym===d.sym),hq=hold.reduce((s,x)=>s+x.qty,0),hc=hold.reduce((s,x)=>s+x.qty*x.price,0);return `<div class="card"><b>${{stock:'מניה',fund:'קרן',pref:'מניית בכורה',bond:'פיקדון'}[d.kind]} ${esc(d.sym)}</b>: <span class="m">${M(d.price)}</span>${d.low?` · טווח <span class="m">${M(d.low)}–${M(d.high)}</span>`:''}${d.div?' · דיבידנד '+M(d.div)+' ליחידה':''}<br>${hq?`יש לך <b>${hq}</b> יחידות, נקנו ב-<span class="m">${M(hc/hq)}</span> בממוצע · שווי עכשיו <b class="m">${M(hq*d.price)}</b>`:'אין לך מהמניה הזו'}<br><span class="small">${d.buy==='everyone'?'כולם יכולים לקנות ולמכור':'רק מי שמשך קונה, כולם יכולים למכור'}</span></div>`}
  if(d.kind==='split'||d.kind==='rsplit')return `<div class="card"><b>${d.kind==='split'?'פיצול':'איחוד'} ${esc(d.sym)}</b>: כל המחזיקים ${d.kind==='split'?'מכפילים':'חוצים'} את הכמות.</div>`;
  if(d.kind==='damage')return `<div class="card"><b>נזק לנכס</b>: ${M(d.amount)} למי שמחזיק נכס מושכר.</div>`}
 if(k==='market'){const m=C.market.find(x=>x.id===S.card.id);const t=m.targets.map(x=>C.cat_names[x]).join(' / ');
@@ -118,8 +128,8 @@ ${!p.bot&&!p.fast?`<div class="row"><button class="btn ghost" data-a="loan">הל
 <h3 style="margin-top:14px">יומן</h3><div class="log">${S.log.slice(-25).reverse().map(e=>`<div>${esc((S.players.find(x=>x.id===e.p)||{}).name||'')} · ${esc(e.text)} ${e.amt?`<b class="m">${S2(e.amt)}</b>`:''}</div>`).join('')}</div></div>
 <div class="panel"><h3>שחקנים</h3>${S.players.map((o,i)=>{const k=RR.calc(o);return `<div class="pl ${i===S.cur?'cur':''}"><h4><span><span class="tok" style="display:inline-block;background:${COLORS[i]}"></span> ${esc(o.name)}</span><small>${esc(o.prof)}</small></h4>
 מזומן <b class="m">${M(o.cash)}</b> · ${o.fast?`יום תזרים <b class="m">${M(o.ft.cfday)}</b>`:`תזרים <b class="m">${M(k.cf)}</b>`}
-${o.fast?`<div class="bar"><i style="width:${Math.min(100,(o.ft.cfday-o.ft.base)/C.rules.ft_goal*100)}%"></i></div>`:`<div class="bar"><i style="width:${k.exp?Math.min(100,k.pas/k.exp*100):0}%"></i></div><span class="small">פסיבי ${M(k.pas)} מתוך ${M(k.exp)} · נכסים ${o.assets.length} · מניות ${o.stocks.reduce((s,x)=>s+x.qty,0)}${o.loan?' · הלוואה '+M(o.loan):''}${o.kids?' · ילדים '+o.kids:''}</span>`}
-<div class="small">חלום: ${esc(C.dreams[o.dream].name)}${o.dreamMul>1?' (כפול)':''}</div></div>`}).join('')}</div></div>`;
+${o.fast?`<div class="bar"><i style="width:${Math.min(100,(o.ft.cfday-o.ft.base)/C.rules.ft_goal*100)}%"></i></div>`:`<div class="bar"><i style="width:${k.exp?Math.min(100,k.pas/k.exp*100):0}%"></i></div><span class="small">פסיבי ${M(k.pas)} מתוך ${M(k.exp)} · נכסים ${o.assets.length} · מניות ${o.stocks.reduce((s,x)=>s+x.qty,0)}${o.kids?' · ילדים '+o.kids:''}</span>`}
+${o.fast?'':`<div>חוב לבנק: <b class="m">${M(o.loan)}</b>${o.loan?` <span class="small">(החזר ${M(o.loan/10)} בחודש)</span>`:''}</div>`}<div class="small">חלום: ${esc(C.dreams[o.dream].name)}${o.dreamMul>1?' (כפול)':''}</div></div>`}).join('')}</div></div>`;
 clearTimeout(botTimer);if(p.bot&&!S.winner&&!sellers().length&&!busy)botTimer=setTimeout(()=>{err='';doAct(()=>RR.bot(S,C))},700)}
 
 app.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,p=S&&S.players[S.cur];let r={ok:1};
@@ -133,6 +143,7 @@ if(a==='osell')r=RR.act(S,C,t.dataset.p,'sell_stock',{qty:Math.floor(N((document
 if(a==='botgo'){err='';return doAct(()=>RR.bot(S,C))}
 if(a==='sellasset')r=RR.act(S,C,t.dataset.p,'sell_asset',{id:t.dataset.id});
 err=r.err?(r.err==='short'?`חסרים ${M(r.short)}. אפשר לקחת הלוואה.`:r.err):'';render()});
+const mb=document.getElementById('mute');const ml=()=>mb.textContent=muted?'צליל: כבוי':'צליל: פועל';ml();mb.onclick=()=>{muted=!muted;try{localStorage.setItem('rr.mute',muted?'1':'0')}catch(e){}ml();if(!muted)play('coin')};
 render();
 }
 </script>

@@ -52,7 +52,7 @@ function Wheel(el, C, colors) {
       build(p.fast); bub.hidden = true; highlight(null);
       const steps = S.dice.reduce((a, b) => a + b, 0), from = rot, to = rot - steps * 360 - steps * 360 / nTiles, s0 = spin;
       mouse.classList.add('run');
-      await anim(Math.min(2600, 900 + steps * 280), k => { const e = 1 - Math.pow(1 - k, 3); rot = from + (to - from) * e; setRot(); spin = s0 - steps * 300 * e; spokes.setAttribute('transform', `rotate(${spin} 200 205)`); });
+      await anim(Math.min(2600, 900 + steps * 280), k => { const e = 1 - Math.pow(1 - k, 3); const pr = rot; rot = from + (to - from) * e; setRot(); if (Math.floor(pr / (360 / nTiles)) !== Math.floor(rot / (360 / nTiles)) && window.RRplay) window.RRplay('tick'); spin = s0 - steps * 300 * e; spokes.setAttribute('transform', `rotate(${spin} 200 205)`); });
       mouse.classList.remove('run'); lastKey = S.cur + ':' + p.pos; dots(S); highlight(0);
       const t = p.fast ? C.ft_board[p.pos].t : C.board[p.pos];
       await new Promise(r => setTimeout(r, reduce ? 0 : 450)); showBubble(t);
