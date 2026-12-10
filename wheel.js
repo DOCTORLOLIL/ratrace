@@ -54,8 +54,9 @@ function Wheel(el, C, colors) {
       mouse.classList.add('run');
       await anim(Math.min(2600, 900 + steps * 280), k => { const e = 1 - Math.pow(1 - k, 3); rot = from + (to - from) * e; setRot(); spin = s0 - steps * 300 * e; spokes.setAttribute('transform', `rotate(${spin} 200 205)`); });
       mouse.classList.remove('run'); lastKey = S.cur + ':' + p.pos; dots(S); highlight(0);
-      const t = p.fast ? C.ft_board[p.pos].t : C.board[p.pos]; showBubble(t);
-      setTimeout(() => done && done(), reduce ? 0 : 650);
+      const t = p.fast ? C.ft_board[p.pos].t : C.board[p.pos];
+      await new Promise(r => setTimeout(r, reduce ? 0 : 450)); showBubble(t);
+      setTimeout(() => done && done(), reduce ? 0 : 600);
     }
   };
 }
