@@ -136,13 +136,13 @@ app.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)retu
 if(a==='new'){S=null;stage.hidden=true;return render()}
 const q=()=>Math.floor(N((document.getElementById('qty')||{}).value));
 const map={roll:['roll'],roll1:['roll',{dice:1}],roll2:['roll',{dice:2}],roll3:['roll',{dice:3}],small:['deal',{size:'small'}],big:['deal',{size:'big'}],pass:['pass'],buy:['buy'],donate:['donate'],ftbuy:['ftbuy'],buydream:['buydream'],end:['end'],fast:['enter_fast'],loan:['loan',{amount:1000}],repay:['repay',{what:'loan',amount:1000}]};
-if(busy)return;if(map[a]){doAct(()=>{r=RR.act(S,C,p.id,map[a][0],map[a][1])});err=r.err?(r.err==='short'?`חסרים ${M(r.short)}. אפשר לקחת הלוואה.`:r.err):'';if(r.err)render();return}
+if(busy)return;if(map[a]){doAct(()=>{r=RR.act(S,C,p.id,map[a][0],map[a][1])});err=r.err?(r.err==='short'?`חסרים ${M(r.short)}. ${S.players[S.cur].fast?'במסלול המהיר אין הלוואות.':'אפשר לקחת הלוואה.'}`:r.err):'';if(r.err)render();return}
 if(a==='buyq')r=RR.act(S,C,p.id,'buy',{qty:q()});
 if(a==='sellq')r=RR.act(S,C,p.id,'sell_stock',{qty:q()});
 if(a==='osell')r=RR.act(S,C,t.dataset.p,'sell_stock',{qty:Math.floor(N((document.getElementById('q_'+t.dataset.p)||{}).value))});
 if(a==='botgo'){err='';return doAct(()=>RR.bot(S,C))}
 if(a==='sellasset')r=RR.act(S,C,t.dataset.p,'sell_asset',{id:t.dataset.id});
-err=r.err?(r.err==='short'?`חסרים ${M(r.short)}. אפשר לקחת הלוואה.`:r.err):'';render()});
+err=r.err?(r.err==='short'?`חסרים ${M(r.short)}. ${S.players[S.cur].fast?'במסלול המהיר אין הלוואות.':'אפשר לקחת הלוואה.'}`:r.err):'';render()});
 const mb=document.getElementById('mute');const ml=()=>mb.textContent=muted?'צליל: כבוי':'צליל: פועל';ml();mb.onclick=()=>{muted=!muted;try{localStorage.setItem('rr.mute',muted?'1':'0')}catch(e){}ml();if(!muted)play('coin')};
 render();
 }
