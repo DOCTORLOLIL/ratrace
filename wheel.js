@@ -23,7 +23,7 @@ function Wheel(el, C, colors) {
 <path d="M-38 -6 l-10 -3 M-38 -5 l-10 2" stroke="#555" stroke-width="1"/></g></g></svg>
 <div class="bub" hidden></div></div>`;
   const svg = el.querySelector('svg'), disk = svg.querySelector('.disk'), hot = svg.querySelector('.hot'), spokes = svg.querySelector('.spokes'), mouse = svg.querySelector('.mouse'), bub = el.querySelector('.bub');
-  let board = null, nTiles = 0, rot = 0, spin = 0;
+  let board = null, nTiles = 0, rot = 0, spin = 0, lastKey = '';
   const pt = (a, r) => [200 + r * Math.sin(a), 200 - r * Math.cos(a)];
   function slicePath(k, R) { const w = Math.PI * 2 / nTiles, a0 = k * w - w / 2, a1 = k * w + w / 2, [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R); return `M200 200 L${x0} ${y0} A${R} ${R} 0 0 1 ${x1} ${y1}Z`; }
   function build(fast) {
@@ -45,7 +45,7 @@ function Wheel(el, C, colors) {
   const target = pos => -pos * 360 / nTiles;
   function showBubble(t) { bub.textContent = BUB[t] || ''; bub.hidden = false; bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop'); }
   return {
-    sync(S) { const p = S.players[S.cur]; build(p.fast); const tg = target(p.pos); rot = tg + 360 * Math.round((rot - tg) / 360); setRot(); dots(S); highlight(0); bub.hidden = true; },
+    sync(S) { const p = S.players[S.cur]; if (p.fast) return; const key = S.cur + ':' + p.pos; if (key === lastKey) return dots(S); lastKey = key; build(p.fast); const tg = target(p.pos); rot = tg + 360 * Math.round((rot - tg) / 360); setRot(); dots(S); highlight(0); bub.hidden = true; },
     async play(S, prev, done) {
       const p = S.players[S.cur], pv = prev[S.cur];
       if (pv.fast !== p.fast) { this.sync(S); return done && done(); }
@@ -53,7 +53,7 @@ function Wheel(el, C, colors) {
       const steps = S.dice.reduce((a, b) => a + b, 0), from = rot, to = rot - steps * 360 / nTiles, s0 = spin;
       mouse.classList.add('run');
       await anim(Math.min(1500, 320 + steps * 170), k => { const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; rot = from + (to - from) * e; setRot(); spin = s0 - steps * 60 * e; spokes.setAttribute('transform', `rotate(${spin} 200 205)`); });
-      mouse.classList.remove('run'); dots(S); highlight(0);
+      mouse.classList.remove('run'); lastKey = S.cur + ':' + p.pos; dots(S); highlight(0);
       const t = p.fast ? C.ft_board[p.pos].t : C.board[p.pos]; showBubble(t);
       setTimeout(() => done && done(), reduce ? 0 : 650);
     }

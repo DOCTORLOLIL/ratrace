@@ -64,7 +64,7 @@ const COLORS=['#f2b705','#e2536b','#4aa3df','#7b4fc9','#3fd197','#ff7a1a'];
 const SPN={opp:'הזדמנות',doodad:'הוצאה',market:'שוק',pay:'משכורת',charity:'צדקה',baby:'ילד',down:'פיטורים'};
 const FTN={deal:'עסק',dream:'חלום',cfday:'יום תזרים',charity:'צדקה',lawsuit:'תביעה',audit:'ביקורת מס',divorce:'גירושין',health:'בריאות',partner:'שותף רע',repairs:'תיקונים'};
 let S=null,err='',botTimer=null,V=null,busy=false;const stage=document.getElementById('stage');
-function doAct(fn){if(busy)return;const prev=S.players.map(p=>({pos:p.pos,fast:p.fast}));const ph=S.phase;fn();if(V&&ph==='roll'&&S.dice.length){busy=true;render();V.play(S,prev,()=>{busy=false;render()})}else{if(V)V.sync(S);render()}}
+function doAct(fn){if(busy)return;const prev=S.players.map(p=>({pos:p.pos,fast:p.fast}));const ph=S.phase;fn();const cp=S.players[S.cur];if(V&&ph==='roll'&&S.dice.length&&!cp.fast&&!prev[S.cur].fast){busy=true;render();V.play(S,prev,()=>{busy=false;render()})}else{if(V)V.sync(S);render()}}
 
 function setup(){app.innerHTML=`<div class="panel setup"><h3>משחק חדש</h3><div id="rows"></div><div class="row"><button class="btn ghost" id="add">+ שחקן</button><button class="btn" id="go">התחלה</button></div><p class="small">גרסת בדיקה של מנוע המשחק. התוכן זמני (שמות כלליים, סכומים מאוזנים).</p></div>`;
 const rows=document.getElementById('rows');let n=0;
@@ -103,13 +103,13 @@ if(S.phase==='deal'&&(S.card.deck==='small'||S.card.deck==='big')){const d=C[S.c
 if(S.phase==='market'){const m=C.market.find(x=>x.id===S.card.id);if(!['offer','offer_per_unit','sale_cf_drop'].includes(m.effect))return[];return S.players.filter(o=>!o.bot&&o!==cur&&o.assets.some(a=>m.targets.includes(a.cat))).map(o=>({o,kind:'asset',m}))}
 return[]}
 function sellersHTML(){const L=sellers();if(!L.length)return'';return `<div class="card"><b>חלון מכירה לשאר השחקנים</b>${L.map(({o,kind,d,m})=>kind==='stock'?`<div class="row"><span>${esc(o.name)} (יש ${o.stocks.filter(x=>x.sym===d.sym).reduce((s,x)=>s+x.qty,0)})</span><input type="number" inputmode="numeric" id="q_${o.id}" placeholder="כמות" style="width:90px"><button class="btn red" data-a="osell" data-p="${o.id}">מכירה ב-${M(d.price)}</button></div>`:o.assets.filter(a=>m.targets.includes(a.cat)).map(a=>`<div class="row"><button class="btn ghost" data-a="sellasset" data-p="${o.id}" data-id="${a.id}">${esc(o.name)}: מכירת ${esc(a.name)}</button></div>`).join('')).join('')}${S.players[S.cur].bot?'<div class="row"><button class="btn" data-a="botgo">סיימנו, המחשב ממשיך</button></div>':''}</div>`}
-function render(){if(!S)return setup();const p=S.players[S.cur],B=p.fast?C.ft_board:C.board;
+function render(){if(!S)return setup();const p=S.players[S.cur],B=p.fast?C.ft_board:C.board;if(V){stage.hidden=!!p.fast;if(!p.fast&&!busy)V.sync(S)}
 status.textContent=S.winner?'המשחק הסתיים':`סיבוב ${S.round} · תור: ${p.name}`;
 const tok=i=>S.players.filter(o=>o.pos===i&&!!o.fast===!!p.fast).map(o=>`<span class="tok" style="background:${COLORS[S.players.indexOf(o)]}" title="${esc(o.name)}"></span>`).join('');
 const board=B.map((s,i)=>{const t=p.fast?s.t:s;return `<div class="sp ${p.fast?(['lawsuit','audit','divorce','health','partner','repairs'].includes(t)?'ev':t):t}"><span>${p.fast?FTN[t]:SPN[t]}</span><div class="toks">${tok(i)}</div></div>`}).join('');
 const c=RR.calc(p);
 app.innerHTML=`${S.winner?`<div class="panel" style="text-align:center"><h3>${esc(S.players.find(x=>x.id===S.winner.id).name)} ניצח!</h3><button class="btn" data-a="new">משחק חדש</button></div>`:''}
-<p class="small">${p.fast?'המסלול המהיר':'מרוץ העכברים'} · הלוח של ${esc(p.name)}</p>${V?'':`<div class="board">${board}</div>`}
+<p class="small">${p.fast?'המסלול המהיר':'מרוץ העכברים'} · הלוח של ${esc(p.name)}</p>${V&&!p.fast?'':`<div class="board">${board}</div>`}
 <div class="grid"><div class="panel"><h3>${esc(p.name)}${p.bot?' (מחשב)':''}</h3>${cardHTML()}<div class="err">${esc(err)}</div><div class="row">${busy?'<span class="small">…</span>':p.bot?(sellers().length?'':'<span class="small">המחשב משחק…</span>'):actionsHTML(p)}</div>${sellersHTML()}
 ${!p.bot&&!p.fast&&c.pas>c.exp?'<div class="row"><button class="btn" data-a="fast">יציאה למסלול המהיר!</button></div>':''}
 ${!p.bot&&!p.fast?`<div class="row"><button class="btn ghost" data-a="loan">הלוואה 1,000$</button><button class="btn ghost" data-a="repay">החזר 1,000$</button></div>`:''}
