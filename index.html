@@ -33,14 +33,28 @@ input,select{font:inherit;font-size:16px;min-height:42px;padding:6px 10px;border
 .log{max-height:220px;overflow:auto;font-size:14px}.log div{border-bottom:1px dashed var(--line);padding:3px 0}
 .err{color:var(--down);font-weight:700;min-height:1.2em}
 .dice{font-size:28px;font-weight:900;letter-spacing:6px}
+#stage{background:radial-gradient(circle at 50% 45%,#1b6b52,#062a20);padding:14px 0 6px}
+.wh{position:relative;width:min(92vw,430px);margin:auto}.wh svg{width:100%;display:block;overflow:visible}
+.wh .glow{animation:glow 1s ease-in-out infinite alternate}@keyframes glow{to{stroke:#f2b705;stroke-width:9}}
+.mouse .legs line{transform-box:fill-box;transform-origin:top center}
+.mouse.run .l1{animation:leg .16s linear infinite alternate}.mouse.run .l2{animation:leg .16s linear infinite alternate-reverse}
+@keyframes leg{from{transform:rotate(-35deg)}to{transform:rotate(35deg)}}
+.mouse.run{animation:bob .16s linear infinite alternate}@keyframes bob{to{transform:translateY(-3px)}}
+.mouse.run .tail{animation:tail .3s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:left center}@keyframes tail{to{transform:rotate(-18deg)}}
+.bub{position:absolute;top:-6px;left:50%;transform:translate(-50%,-100%);background:#fff;color:#10231b;font-weight:900;font-size:19px;padding:10px 18px;border-radius:18px;box-shadow:0 8px 24px #0006;white-space:nowrap}
+.bub::after{content:'';position:absolute;bottom:-12px;left:50%;margin-left:-10px;border:10px solid transparent;border-top-color:#fff;border-bottom:0}
+.bub.pop{animation:bpop .45s cubic-bezier(.3,1.8,.5,1)}@keyframes bpop{from{transform:translate(-50%,-60%) scale(.2);opacity:0}}
+#stage{padding-top:70px}
 .setup .pr{display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:6px;margin-bottom:6px}
 </style>
 </head>
 <body>
 <div class="top"><b>מרוץ העכברים · גרסת בדיקה</b><span id="status"></span></div>
+<div id="stage" hidden></div>
 <main class="wrap" id="app"></main>
 <script src="content/base.js"></script>
 <script src="engine.js"></script>
+<script src="wheel.js"></script>
 <script>
 {
 const C=RR_CONTENT,app=document.getElementById('app'),status=document.getElementById('status');
@@ -49,14 +63,15 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const COLORS=['#f2b705','#e2536b','#4aa3df','#7b4fc9','#3fd197','#ff7a1a'];
 const SPN={opp:'הזדמנות',doodad:'הוצאה',market:'שוק',pay:'משכורת',charity:'צדקה',baby:'ילד',down:'פיטורים'};
 const FTN={deal:'עסק',dream:'חלום',cfday:'יום תזרים',charity:'צדקה',lawsuit:'תביעה',audit:'ביקורת מס',divorce:'גירושין',health:'בריאות',partner:'שותף רע',repairs:'תיקונים'};
-let S=null,err='',botTimer=null;
+let S=null,err='',botTimer=null,V=null,busy=false;const stage=document.getElementById('stage');
+function doAct(fn){if(busy)return;const prev=S.players.map(p=>({pos:p.pos,fast:p.fast}));const ph=S.phase;fn();if(V&&ph==='roll'&&S.dice.length){busy=true;render();V.play(S,prev,()=>{busy=false;render()})}else{if(V)V.sync(S);render()}}
 
 function setup(){app.innerHTML=`<div class="panel setup"><h3>משחק חדש</h3><div id="rows"></div><div class="row"><button class="btn ghost" id="add">+ שחקן</button><button class="btn" id="go">התחלה</button></div><p class="small">גרסת בדיקה של מנוע המשחק. התוכן זמני (שמות כלליים, סכומים מאוזנים).</p></div>`;
 const rows=document.getElementById('rows');let n=0;
 const addRow=(name,bot)=>{if(n>=6)return;const i=n++;const d=document.createElement('div');d.className='pr';d.innerHTML=`<input value="${name}" data-k="name"><select data-k="prof"><option value="-1">מקצוע אקראי</option>${C.professions.map((p,j)=>`<option value="${j}">${p.name} (${M(p.salary)})</option>`).join('')}</select><select data-k="dream"><option value="-1">חלום אקראי</option>${C.dreams.map((x,j)=>`<option value="${j}">${x.name} (${M(x.price)})</option>`).join('')}</select><label class="small"><input type="checkbox" data-k="bot" ${bot?'checked':''}> מחשב</label>`;rows.append(d)};
 addRow('אבא',0);addRow('מחשב 1',1);addRow('מחשב 2',1);
 document.getElementById('add').onclick=()=>addRow('שחקן '+(n+1),0);
-document.getElementById('go').onclick=()=>{const defs=[...rows.children].map((r,i)=>{const g=k=>r.querySelector(`[data-k=${k}]`);const pf=+g('prof').value,dr=+g('dream').value;return{id:'p'+i,name:g('name').value||'שחקן '+(i+1),bot:g('bot').checked,prof:pf<0?Math.floor(Math.random()*C.professions.length):pf,dream:dr<0?Math.floor(Math.random()*C.dreams.length):dr}});S=RR.create(C,defs,Date.now());render()}}
+document.getElementById('go').onclick=()=>{const defs=[...rows.children].map((r,i)=>{const g=k=>r.querySelector(`[data-k=${k}]`);const pf=+g('prof').value,dr=+g('dream').value;return{id:'p'+i,name:g('name').value||'שחקן '+(i+1),bot:g('bot').checked,prof:pf<0?Math.floor(Math.random()*C.professions.length):pf,dream:dr<0?Math.floor(Math.random()*C.dreams.length):dr}});S=RR.create(C,defs,Date.now());stage.hidden=false;if(!V)V=Wheel(stage,C,COLORS);if(V)V.sync(S);else stage.hidden=true;render()}}
 
 function cardHTML(){if(!S.card)return'';const k=S.card.deck;
 if(k==='small'||k==='big'){const d=C[k].find(x=>x.id===S.card.id);
@@ -94,8 +109,8 @@ const tok=i=>S.players.filter(o=>o.pos===i&&!!o.fast===!!p.fast).map(o=>`<span c
 const board=B.map((s,i)=>{const t=p.fast?s.t:s;return `<div class="sp ${p.fast?(['lawsuit','audit','divorce','health','partner','repairs'].includes(t)?'ev':t):t}"><span>${p.fast?FTN[t]:SPN[t]}</span><div class="toks">${tok(i)}</div></div>`}).join('');
 const c=RR.calc(p);
 app.innerHTML=`${S.winner?`<div class="panel" style="text-align:center"><h3>${esc(S.players.find(x=>x.id===S.winner.id).name)} ניצח!</h3><button class="btn" data-a="new">משחק חדש</button></div>`:''}
-<p class="small">${p.fast?'המסלול המהיר':'מרוץ העכברים'} · הלוח של ${esc(p.name)}</p><div class="board">${board}</div>
-<div class="grid"><div class="panel"><h3>${esc(p.name)}${p.bot?' (מחשב)':''}</h3>${S.dice.length?`<div class="dice">${S.dice.join(' + ')}</div>`:''}${cardHTML()}<div class="err">${esc(err)}</div><div class="row">${p.bot?(sellers().length?'':'<span class="small">המחשב משחק…</span>'):actionsHTML(p)}</div>${sellersHTML()}
+<p class="small">${p.fast?'המסלול המהיר':'מרוץ העכברים'} · הלוח של ${esc(p.name)}</p>${V?'':`<div class="board">${board}</div>`}
+<div class="grid"><div class="panel"><h3>${esc(p.name)}${p.bot?' (מחשב)':''}</h3>${cardHTML()}<div class="err">${esc(err)}</div><div class="row">${busy?'<span class="small">…</span>':p.bot?(sellers().length?'':'<span class="small">המחשב משחק…</span>'):actionsHTML(p)}</div>${sellersHTML()}
 ${!p.bot&&!p.fast&&c.pas>c.exp?'<div class="row"><button class="btn" data-a="fast">יציאה למסלול המהיר!</button></div>':''}
 ${!p.bot&&!p.fast?`<div class="row"><button class="btn ghost" data-a="loan">הלוואה 1,000$</button><button class="btn ghost" data-a="repay">החזר 1,000$</button></div>`:''}
 <h3 style="margin-top:14px">יומן</h3><div class="log">${S.log.slice(-25).reverse().map(e=>`<div>${esc((S.players.find(x=>x.id===e.p)||{}).name||'')} · ${esc(e.text)} ${e.amt?`<b class="m">${S2(e.amt)}</b>`:''}</div>`).join('')}</div></div>
@@ -103,17 +118,17 @@ ${!p.bot&&!p.fast?`<div class="row"><button class="btn ghost" data-a="loan">הל
 מזומן <b class="m">${M(o.cash)}</b> · ${o.fast?`יום תזרים <b class="m">${M(o.ft.cfday)}</b>`:`תזרים <b class="m">${M(k.cf)}</b>`}
 ${o.fast?`<div class="bar"><i style="width:${Math.min(100,(o.ft.cfday-o.ft.base)/C.rules.ft_goal*100)}%"></i></div>`:`<div class="bar"><i style="width:${k.exp?Math.min(100,k.pas/k.exp*100):0}%"></i></div><span class="small">פסיבי ${M(k.pas)} מתוך ${M(k.exp)} · נכסים ${o.assets.length} · מניות ${o.stocks.reduce((s,x)=>s+x.qty,0)}${o.loan?' · הלוואה '+M(o.loan):''}${o.kids?' · ילדים '+o.kids:''}</span>`}
 <div class="small">חלום: ${esc(C.dreams[o.dream].name)}${o.dreamMul>1?' (כפול)':''}</div></div>`}).join('')}</div></div>`;
-clearTimeout(botTimer);if(p.bot&&!S.winner&&!sellers().length)botTimer=setTimeout(()=>{RR.bot(S,C);err='';render()},700)}
+clearTimeout(botTimer);if(p.bot&&!S.winner&&!sellers().length&&!busy)botTimer=setTimeout(()=>{err='';doAct(()=>RR.bot(S,C))},700)}
 
 app.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,p=S&&S.players[S.cur];let r={ok:1};
-if(a==='new'){S=null;return render()}
+if(a==='new'){S=null;stage.hidden=true;return render()}
 const q=()=>Math.floor(N((document.getElementById('qty')||{}).value));
 const map={roll:['roll'],roll1:['roll',{dice:1}],roll2:['roll',{dice:2}],roll3:['roll',{dice:3}],small:['deal',{size:'small'}],big:['deal',{size:'big'}],pass:['pass'],buy:['buy'],donate:['donate'],ftbuy:['ftbuy'],buydream:['buydream'],end:['end'],fast:['enter_fast'],loan:['loan',{amount:1000}],repay:['repay',{what:'loan',amount:1000}]};
-if(map[a])r=RR.act(S,C,p.id,map[a][0],map[a][1]);
+if(busy)return;if(map[a]){doAct(()=>{r=RR.act(S,C,p.id,map[a][0],map[a][1])});err=r.err?(r.err==='short'?`חסרים ${M(r.short)}. אפשר לקחת הלוואה.`:r.err):'';if(r.err)render();return}
 if(a==='buyq')r=RR.act(S,C,p.id,'buy',{qty:q()});
 if(a==='sellq')r=RR.act(S,C,p.id,'sell_stock',{qty:q()});
 if(a==='osell')r=RR.act(S,C,t.dataset.p,'sell_stock',{qty:Math.floor(N((document.getElementById('q_'+t.dataset.p)||{}).value))});
-if(a==='botgo'){RR.bot(S,C);err='';return render()}
+if(a==='botgo'){err='';return doAct(()=>RR.bot(S,C))}
 if(a==='sellasset')r=RR.act(S,C,t.dataset.p,'sell_asset',{id:t.dataset.id});
 err=r.err?(r.err==='short'?`חסרים ${M(r.short)}. אפשר לקחת הלוואה.`:r.err):'';render()});
 render();
