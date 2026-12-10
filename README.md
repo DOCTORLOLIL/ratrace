@@ -7,9 +7,13 @@
 - index.html: כל האתר בקובץ אחד (טופס שחקן, בנק, מסלול מהיר, חלומות, סיכום ותובנות, אפקטים וצלילים).
 - supabase/schema.sql: מבנה השרת (טבלת docs אחת, הרשאות, Realtime).
 
-## חשוב
-- index.html עדיין מחובר לשרת של קשפלואו (giugtwsqnffzeezowcli). לפני שמשחקים כאן, להחליף בראש הסקריפט את SB_URL ו-SB_KEY לשרת של המשחק החדש (עוד לא הוחלט).
-- .github/workflows/supabase-keepalive.yml: מעיר את שרת ה-Supabase כל 3 ימים.
+## מבנה (שלב 2)
+- index.html: מסך בדיקה שטוח למשחק (שחקנים על מכשיר אחד, אפשר שחקני מחשב).
+- engine.js: מנוע המשחק: חוקים, לוח, קלפים, כסף. בלי גרפיקה.
+- content/base.js: תוכן זמני כללי (שמות כלליים, סכומים ויחסים מאוזנים). יוחלף בתוכן שלך.
+- tools/simulate.js: בדיקת איזון: `node tools/simulate.js 300`.
+- legacy/cashflow-form.html: הטופס שהועתק מקשפלואו, מנותק מהשרת של קשפלואו.
+- .github/workflows/supabase-keepalive.yml: מעיר שרת Supabase כל 3 ימים (כרגע אין שרת).
 
 ## תזכורת לסוף הפרויקט
 - למחוק את המאגר הפרטי ratrace-ref- (קבצי הייחוס עם תוכן הקלפים המקורי).
