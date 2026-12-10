@@ -10,3 +10,6 @@
 ## חשוב
 - index.html עדיין מחובר לשרת של קשפלואו (giugtwsqnffzeezowcli). לפני שמשחקים כאן, להחליף בראש הסקריפט את SB_URL ו-SB_KEY לשרת של המשחק החדש (עוד לא הוחלט).
 - .github/workflows/supabase-keepalive.yml: מעיר את שרת ה-Supabase כל 3 ימים.
+
+## תזכורת לסוף הפרויקט
+- למחוק את המאגר הפרטי ratrace-ref- (קבצי הייחוס עם תוכן הקלפים המקורי).
