@@ -197,7 +197,7 @@ const RR = (function () {
     if (S.phase === 'opp') return act(S, C, p.id, 'deal', { size: p.cash > 8000 || (c.cf > 2000) ? 'big' : 'small' });
     if (S.phase === 'deal') {
       const d = C[S.card.deck].find(x => x.id === S.card.id);
-      S.players.forEach(o => { if (d.sym && d.high && d.price >= d.high) { const q = o.stocks.filter(x => x.sym === d.sym).reduce((s, x) => s + x.qty, 0); if (q) act(S, C, o.id, 'sell_stock', { qty: q }); } });
+      S.players.forEach(o => { if (o.bot && d.sym && d.high && d.price >= d.high) { const q = o.stocks.filter(x => x.sym === d.sym).reduce((s, x) => s + x.qty, 0); if (q) act(S, C, o.id, 'sell_stock', { qty: q }); } });
       if (d.kind === 'asset' && d.cf > 0 && (d.down <= p.cash || safe(d.down - p.cash))) { if (d.down > p.cash) act(S, C, p.id, 'loan', { amount: d.down - p.cash }); return act(S, C, p.id, 'buy'); }
       if (['stock', 'fund'].includes(d.kind) && d.low && d.price <= d.low && p.cash > 1000) return act(S, C, p.id, 'buy', { qty: Math.floor(p.cash * 0.6 / d.price) || 1 });
       if (['pref', 'bond'].includes(d.kind) && p.cash > d.price * 3) return act(S, C, p.id, 'buy', { qty: Math.floor(p.cash * 0.5 / d.price) });
@@ -205,7 +205,7 @@ const RR = (function () {
     }
     if (S.phase === 'market') {
       const m = C.market.find(x => x.id === S.card.id);
-      S.players.forEach(o => o.assets.filter(a => m.targets.includes(a.cat)).forEach(a => { const off = marketOffer(m, a); if (off - a.mort >= Math.max(2 * a.down, a.cf * 24)) act(S, C, o.id, 'sell_asset', { id: a.id }); }));
+      S.players.filter(o => o.bot).forEach(o => o.assets.filter(a => m.targets.includes(a.cat)).forEach(a => { const off = marketOffer(m, a); if (off - a.mort >= Math.max(2 * a.down, a.cf * 24)) act(S, C, o.id, 'sell_asset', { id: a.id }); }));
       return act(S, C, p.id, 'pass');
     }
     if (S.phase === 'charity' || S.phase === 'ftcharity') { const v = S.phase === 'ftcharity' ? C.rules.ft_charity : c.inc * C.rules.charity_pct; return v * 4 < p.cash ? act(S, C, p.id, 'donate') : act(S, C, p.id, 'pass'); }
