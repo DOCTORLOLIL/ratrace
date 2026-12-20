@@ -13,7 +13,8 @@
 - content/base.js: תוכן זמני כללי (שמות כלליים, סכומים ויחסים מאוזנים). יוחלף בתוכן שלך.
 - tools/simulate.js: בדיקת איזון: `node tools/simulate.js 300`.
 - legacy/cashflow-form.html: הטופס שהועתק מקשפלואו, מנותק מהשרת של קשפלואו.
-- .github/workflows/supabase-keepalive.yml: מעיר שרת Supabase כל 3 ימים (כרגע אין שרת).
+- .github/workflows/supabase-keepalive.yml: מעיר שרת Supabase כל 3 ימים.
+- SUPABASE.md: באיזה חשבון ופרויקט Supabase המשחק נמצא.
 
 ## תזכורת לסוף הפרויקט
 - למחוק את המאגר הפרטי ratrace-ref- (קבצי הייחוס עם תוכן הקלפים המקורי).
