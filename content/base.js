@@ -1091,7 +1091,7 @@ const RR_CONTENT={
    "kind": "asset",
    "cat": "house",
    "name": "בית",
-   "cost": 75000,
+   "cost": 100000,
    "down": 32000,
    "mort": 68000,
    "cf": 2000,
