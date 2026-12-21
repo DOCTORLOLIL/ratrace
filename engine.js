@@ -67,7 +67,7 @@ const RR = (function () {
     }
     if (t === 'market') { const m = draw(S, C, 'market'); S.card = { deck: 'market', id: m.id }; applyMarketAuto(S, C, m); S.phase = 'market'; return; }
     if (t === 'charity') { S.phase = 'charity'; return; }
-    if (t === 'baby') { if (p.kids < C.rules.max_kids) { p.kids++; stat(p, 'kid', 0); log(S, p, 'נולד ילד', 0); } S.phase = 'end'; return; }
+    if (t === 'baby') { if (p.kids < C.rules.max_kids) { p.kids++; stat(p, 'kid', 0); log(S, p, C.mode === 'kids' ? 'אימץ חיית מחמד' : 'נולד ילד', 0); } S.phase = 'end'; return; }
     if (t === 'down') { const e = calc(p).exp; pay(S, C, p, e, 'פיטורים'); stat(p, 'down', e); p.down = C.rules.down_turns; S.phase = 'end'; return; }
     S.phase = 'end';
   }
@@ -131,7 +131,7 @@ const RR = (function () {
         if (isStock) {
           const q = Math.floor(N(a.qty)); if (q <= 0) return { err: 'כמות' };
           const cost = q * card.price; if (p.cash < cost) return { err: 'short', short: cost - p.cash };
-          p.cash -= cost; p.stocks.push({ sym: card.sym, qty: q, price: card.price, div: card.div || 0 }); stat(p, 'stock', cost); log(S, p, 'קנה ' + q + ' ' + card.sym, -cost);
+          p.cash -= cost; p.stocks.push({ sym: card.sym, qty: q, price: card.price, div: card.div || 0 }); stat(p, 'stock', cost); log(S, p, 'קנה ' + q + ' ' + (card.name || card.sym), -cost);
           if (mine) S.phase = 'end'; return { ok: 1 };
         }
         if (p.cash < card.down) return { err: 'short', short: card.down - p.cash };
@@ -143,7 +143,7 @@ const RR = (function () {
         let q = Math.floor(N(a.qty)); const have = p.stocks.filter(x => x.sym === card.sym).reduce((s, x) => s + x.qty, 0); if (q <= 0 || q > have) return { err: 'כמות' };
         const got = q * card.price; p.cash += got;
         for (const x of p.stocks) { if (x.sym !== card.sym || !q) continue; const t = Math.min(q, x.qty); x.qty -= t; q -= t; }
-        p.stocks = p.stocks.filter(x => x.qty > 0); stat(p, 'sell', got); log(S, p, 'מכר ' + card.sym, got); return { ok: 1 };
+        p.stocks = p.stocks.filter(x => x.qty > 0); stat(p, 'sell', got); log(S, p, 'מכר ' + (card.name || card.sym), got); return { ok: 1 };
       }
       case 'sell_asset': {
         if (S.phase !== 'market') return { err: 'אין קלף שוק' };
@@ -192,14 +192,14 @@ const RR = (function () {
 
   /* ---------- simple bot ---------- */
   function bot(S, C) {
-    const p = S.players[S.cur], c = calc(p), u = C.rules.loan_unit, safe = x => calc(p).cf - Math.ceil(x / u) * u / 10 > 200;
+    const p = S.players[S.cur], c = calc(p), u = C.rules.loan_unit, sc = C.scale || 1, safe = x => calc(p).cf - Math.ceil(x / u) * u / 10 > 200 * sc;
     if (S.phase === 'roll') { if (!p.fast && c.pas > c.exp) act(S, C, p.id, 'enter_fast'); return act(S, C, p.id, 'roll', { dice: 3 }); }
-    if (S.phase === 'opp') return act(S, C, p.id, 'deal', { size: p.cash > 8000 || (c.cf > 2000) ? 'big' : 'small' });
+    if (S.phase === 'opp') return act(S, C, p.id, 'deal', { size: p.cash > 8000 * sc || (c.cf > 2000 * sc) ? 'big' : 'small' });
     if (S.phase === 'deal') {
       const d = C[S.card.deck].find(x => x.id === S.card.id);
       S.players.forEach(o => { if (o.bot && d.sym && d.high && d.price >= d.high) { const q = o.stocks.filter(x => x.sym === d.sym).reduce((s, x) => s + x.qty, 0); if (q) act(S, C, o.id, 'sell_stock', { qty: q }); } });
       if (d.kind === 'asset' && d.cf > 0 && (d.down <= p.cash || safe(d.down - p.cash))) { if (d.down > p.cash) act(S, C, p.id, 'loan', { amount: d.down - p.cash }); return act(S, C, p.id, 'buy'); }
-      if (['stock', 'fund'].includes(d.kind) && d.low && d.price <= d.low && p.cash > 1000) return act(S, C, p.id, 'buy', { qty: Math.floor(p.cash * 0.6 / d.price) || 1 });
+      if (['stock', 'fund'].includes(d.kind) && d.low && d.price <= d.low && p.cash > 1000 * sc) return act(S, C, p.id, 'buy', { qty: Math.floor(p.cash * 0.6 / d.price) || 1 });
       if (['pref', 'bond'].includes(d.kind) && p.cash > d.price * 3) return act(S, C, p.id, 'buy', { qty: Math.floor(p.cash * 0.5 / d.price) });
       return act(S, C, p.id, 'pass');
     }
@@ -212,7 +212,7 @@ const RR = (function () {
     if (S.phase === 'ftdeal') { const d = C.ft_deals[S.card.idx]; return p.cash >= d.cost && (!d.dice_min || p.cash > d.cost * 3) ? act(S, C, p.id, 'ftbuy') : act(S, C, p.id, 'pass'); }
     if (S.phase === 'dream') { const r = act(S, C, p.id, 'buydream'); return r.err ? act(S, C, p.id, 'pass') : r; }
     if (S.phase === 'end') {
-      if (!p.fast) { if (p.loan && p.cash > p.loan + 3000) act(S, C, p.id, 'repay', { what: 'loan', amount: p.loan }); }
+      if (!p.fast) { if (p.loan && p.cash > p.loan + 3000 * sc) act(S, C, p.id, 'repay', { what: 'loan', amount: p.loan }); }
       return act(S, C, p.id, 'end');
     }
   }

@@ -1,5 +1,6 @@
 // Balance check: many bot games. Usage: node tools/simulate.js [games]
-const RR=require('../engine.js'),C=require('../content/base.js');
+const RR=require('../engine.js'),C=require('../content/versions.js')(require('../content/base.js'),require('../content/texts.js'),process.argv[3]||'adult');
+// Usage: node tools/simulate.js [games] [adult|kids]
 const G=+process.argv[2]||300,res={games:G,finished:0,winRounds:[],escape:[],escapedPct:0,byHow:{},byProf:{}};let esc=0,tot=0;
 for(let g=0;g<G;g++){
   const defs=[0,1,2,3].map(i=>({name:'בוט'+i,bot:1,prof:Math.floor(Math.random()*12),dream:Math.floor(Math.random()*17)}));
