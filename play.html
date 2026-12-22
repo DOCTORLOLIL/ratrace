@@ -127,9 +127,9 @@ b.m,.m b{color:var(--g3)}
 /* the board takes the whole screen while the mouse runs, then waits small (a quarter of its size) until the next roll */
 #stage{transition:padding .35s}
 #stage .wh3,#stage .wh,#stage .tr3,#stage .tr{transition:width .45s cubic-bezier(.3,1.2,.4,1)}
-#stage.mini{padding-top:62px}
-#stage.mini .wh3,#stage.mini .wh{width:min(47vw,230px)}#stage.mini .tr3,#stage.mini .tr{width:min(48vw,300px)}
-#stage.mini .bub{font-size:14px;padding:6px 12px}
+#stage.mini{height:25vh;min-height:150px;padding:6px 0;overflow:hidden}
+#stage.mini .wh3,#stage.mini .wh{width:max(140px,calc(25vh - 12px))}#stage.mini .tr3,#stage.mini .tr{width:max(190px,calc((25vh - 12px) * 1.35))}
+#stage.mini .bub{top:2px;transform:translate(-50%,0);font-size:14px;padding:5px 12px}#stage.mini .bub::after{display:none}
 #stage.full{position:fixed;inset:0;z-index:70;padding:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,#1e3577ee,#050a1cf5)}
 #stage.full .wh3,#stage.full .wh{width:min(96vw,88vh)}#stage.full .tr3,#stage.full .tr{width:min(98vw,120vh)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

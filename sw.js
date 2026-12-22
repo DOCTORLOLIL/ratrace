@@ -1,6 +1,6 @@
 /* Offline support for the web app: the game files are saved on the phone and used when there is no internet.
    Server calls (Supabase, Shabbat times) always go to the network. Raise VER after changing the file list. */
-const VER = 'rr-v3';
+const VER = 'rr-v4';
 const FILES = ['/', '/index.html', '/play.html', '/shabbat.js', '/content/base.js', '/content/texts.js', '/content/versions.js', '/engine.js', '/wheel.js', '/ft.js', '/score.js', '/net.js', '/scene3d.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VER).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
