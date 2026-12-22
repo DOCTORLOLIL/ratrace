@@ -32,7 +32,7 @@ function stage(el, cls, aspect, camPos, look) {
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200); camera.position.set(...camPos); camera.lookAt(...look);
   scene.add(new THREE.AmbientLight(0xffffff, 0.35));
-  const key = new THREE.DirectionalLight(0xfff2d6, 2.2); key.position.set(-6, 10, 12); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); scene.add(key);
+  const key = new THREE.DirectionalLight(0xfff2d6, 1.5); key.position.set(-6, 10, 12); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); scene.add(key);
   const rim = new THREE.PointLight(0x7aa2ff, 40, 40); rim.position.set(8, -4, 6); scene.add(rim);
   const size = () => { const w = box.clientWidth || 300, h = box.clientHeight || 300; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(size); ro.observe(box); size();
@@ -72,7 +72,7 @@ function loadMouse() {
   if (mouseModel) return mouseModel;
   const tl = new THREE.TextureLoader(), base = 'assets/mouse/';
   const tex = f => { const t = tl.load(base + f); t.colorSpace = f === 'diffuse.jpg' ? THREE.SRGBColorSpace : THREE.NoColorSpace; return t; };
-  const mat = new THREE.MeshStandardMaterial({ map: tex('diffuse.jpg'), roughnessMap: tex('roughness.jpg'), bumpMap: tex('bump.jpg'), bumpScale: 0.6, roughness: 1, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ map: tex('diffuse.jpg'), bumpMap: tex('bump.jpg'), bumpScale: 0.8, roughness: 0.9, metalness: 0, envMapIntensity: 0.3 }); // matte fur, no shiny spots
   return mouseModel = new FBXLoader().loadAsync(base + 'mouse.fbx').then(obj => {
     obj.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
     return obj;
@@ -131,7 +131,7 @@ function hamster(scene) {
   }
   let run = 0, spin = 0, mixer = null, acts = null, cur = null, last = 0;
   loadMouse().then(src => {
-    const { holder, obj } = fitMouse(src, 1.7);
+    const { holder, obj } = fitMouse(src, 3.4); // length includes the long tail
     holder.position.set(0, -0.62, 0);
     m.children.slice().forEach(ch => { ch.visible = false; });
     m.add(holder);
@@ -165,7 +165,7 @@ function wheelScene(st, C) {
   const face = new THREE.Group(); diskG.add(face);
   const cv = document.createElement('canvas'); cv.width = cv.height = 2048;
   const tex = canvasTex(st.renderer, cv);
-  const plane = new THREE.Mesh(new THREE.CircleGeometry(R, 128), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0, envMapIntensity: 0.4 }));
+  const plane = new THREE.Mesh(new THREE.CircleGeometry(R, 128), new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.8, metalness: 0, envMapIntensity: 0.15 }));
   plane.position.z = 0.005; plane.receiveShadow = true; face.add(plane);
   const bulbs = [];
   for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfff6c2, emissive: 0xffd76a, emissiveIntensity: 1 })); b.position.set(Math.sin(a) * (R + 0.12), Math.cos(a) * (R + 0.12), 0.16); diskG.add(b); bulbs.push(b); }
@@ -181,11 +181,11 @@ function wheelScene(st, C) {
     const w = Math.PI * 2 / n; hot = new THREE.Mesh(new THREE.RingGeometry(R * 0.32, R * 0.99, 24, 1, Math.PI / 2 - w / 2, w), hotMat); hot.position.z = 0.03; diskG.add(hot);
   }
   document.fonts && document.fonts.ready.then(() => { if (board) { drawDisk(cv, board, W); tex.needsUpdate = true; } });
-  const ham = hamster(scene); ham.group.position.set(0, -1.25, 2.4); ham.group.scale.setScalar(0.95);
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(9, 9.4, 0.5, 96), new THREE.MeshPhysicalMaterial({ color: 0x0a1230, metalness: 0.2, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 }));
+  const ham = hamster(scene); ham.group.position.set(-0.6, -1.55, 2.6); ham.group.scale.setScalar(0.82);
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(6.6, 6.9, 0.5, 96), new THREE.MeshStandardMaterial({ color: 0x0b1538, metalness: 0.5, roughness: 0.35, envMapIntensity: 0.0 }));
   floor.position.y = -4.4; floor.receiveShadow = true; scene.add(floor);
-  const edge = new THREE.Mesh(new THREE.TorusGeometry(9.2, 0.09, 12, 160), gold()); edge.rotation.x = Math.PI / 2; edge.position.y = -4.15; scene.add(edge);
-  const spot = new THREE.SpotLight(0xfff1cc, 140, 40, 0.42, 0.55, 1.6); spot.position.set(0, 14, 6); spot.target.position.set(0, -1, 0); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); scene.add(spot, spot.target);
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(6.75, 0.09, 12, 160), gold()); edge.rotation.x = Math.PI / 2; edge.position.y = -4.15; scene.add(edge);
+  const spot = new THREE.SpotLight(0xfff1cc, 70, 40, 0.3, 0.6, 1.6); spot.position.set(0, 14, 6); spot.target.position.set(0, -1, 0); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); scene.add(spot, spot.target);
   let glow = 0;
   st.ticks.push(t => { ham.tick(t); bulbs.forEach((b, i) => b.material.emissiveIntensity = 0.6 + 0.6 * ((Math.floor(t * 2) + i) % 2)); hotMat.opacity = glow ? 0.25 + 0.2 * Math.sin(t * 6) : 0; });
   return { face, tokens, ham, build, R, get n() { return n; }, set glow(v) { glow = v; }, W };
@@ -195,7 +195,7 @@ export function Wheel3D(el, C, colors) {
   const st = stage(el, 'wh3', '1 / 1.02', [5.5, 3.2, 19], [0, -0.4, 0]);
   // camera: a slow drift around the wheel, and a dolly in while the mouse runs
   let zoom = 0, zt = 0; const cam = st.camera;
-  st.ticks.unshift(t => { zoom += (zt - zoom) * 0.06; const a = 0.28 + Math.sin(t * 0.2) * 0.08 - zoom * 0.2, d = 19.8 - zoom * 5.5; cam.position.set(Math.sin(a) * d, 3.2 - zoom * 1.6 + Math.sin(t * 0.3) * 0.2, Math.cos(a) * d); cam.lookAt(0, -0.4 - zoom * 0.3, 0); });
+  st.ticks.unshift(t => { zoom += (zt - zoom) * 0.06; const a = 0.28 + Math.sin(t * 0.2) * 0.08 - zoom * 0.15, d = 19.8 - zoom * 3.2; cam.position.set(Math.sin(a) * d, 3.2 - zoom * 1.6 + Math.sin(t * 0.3) * 0.2, Math.cos(a) * d); cam.lookAt(0, -0.2 + zoom * 0.2, 0); });
   const w = wheelScene(st, C);
   let phi = 0, lastKey = '';
   const setPhi = () => { w.face.rotation.z = phi; };
