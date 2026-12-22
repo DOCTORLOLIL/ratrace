@@ -123,6 +123,15 @@ b.m,.m b{color:var(--g3)}
 .lux.fly .fl{animation:flip 1.05s cubic-bezier(.2,.8,.25,1) both}
 .lux.fly>.fl>.card{animation:none}
 @keyframes flip{0%{transform:translate3d(-110vw,-50vh,-400px) rotateZ(-30deg) rotateY(540deg) scale(.5);opacity:0}25%{opacity:1}70%{transform:translate3d(0,-20px,120px) rotateZ(2deg) rotateY(190deg) scale(1.05)}100%{transform:none}}
+
+/* the board takes the whole screen while the mouse runs, then waits small (a quarter of its size) until the next roll */
+#stage{transition:padding .35s}
+#stage .wh3,#stage .wh,#stage .tr3,#stage .tr{transition:width .45s cubic-bezier(.3,1.2,.4,1)}
+#stage.mini{padding-top:62px}
+#stage.mini .wh3,#stage.mini .wh{width:min(47vw,230px)}#stage.mini .tr3,#stage.mini .tr{width:min(48vw,300px)}
+#stage.mini .bub{font-size:14px;padding:6px 12px}
+#stage.full{position:fixed;inset:0;z-index:70;padding:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,#1e3577ee,#050a1cf5)}
+#stage.full .wh3,#stage.full .wh{width:min(96vw,88vh)}#stage.full .tr3,#stage.full .tr{width:min(98vw,120vh)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -161,15 +170,17 @@ let lastTick=0;function play(n){if(muted)return;if(n==='tick'){const t=performan
 window.RRplay=play;
 function soundsFor(entries){const t=entries.map(e=>e.text).join('|');if(/ניצח|יצא ממרוץ/.test(t))return play('jackpot');if(/הוצאה מותרת|פיטורים|נזק|תביעה|גירושין|ביקורת/.test(t))play('lose');else if(/משכורת|דמי כיס|יום תזרים|מכר|נמכרה/.test(t))play('coin');if(/הלוואה מהבנק/.test(t))setTimeout(()=>play('ding'),250)}
 function toast(msg){const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.append(d);setTimeout(()=>d.remove(),2600)}
-function doAct(fn){if(busy||ON)return;D=JSON.parse(JSON.stringify(S));const lb=S.log.length,who=S.players[S.cur].id;const after=()=>{if(!S)return;const ne=S.log.slice(lb);soundsFor(ne);writeSave();const pd=ne.filter(e=>(e.text==='יום משכורת'||e.text==='דמי כיס')&&e.p===who);if(pd.length)toast('עברת ב'+C.words.salary+': '+S2(pd.reduce((s,e)=>s+e.amt,0)))};const prev=S.players.map(p=>({pos:p.pos,fast:p.fast}));const ph=S.phase,pc=S.cur;fn();const cp=S.players[S.cur];if(V&&ph==='roll'&&S.dice.length&&!!cp.fast===!!prev[S.cur].fast){busy=true;render();(cp.fast?T:V).play(S,prev,()=>{busy=false;if(!S)return;render();after()})}else{if(V)(cp.fast?T:V).sync(S);render();after()}}
+function doAct(fn){if(busy||ON)return;D=JSON.parse(JSON.stringify(S));const lb=S.log.length,who=S.players[S.cur].id;const after=()=>{if(!S)return;const ne=S.log.slice(lb);soundsFor(ne);writeSave();const pd=ne.filter(e=>(e.text==='יום משכורת'||e.text==='דמי כיס')&&e.p===who);if(pd.length)toast('עברת ב'+C.words.salary+': '+S2(pd.reduce((s,e)=>s+e.amt,0)))};const prev=S.players.map(p=>({pos:p.pos,fast:p.fast}));const ph=S.phase,pc=S.cur;fn();const cp=S.players[S.cur];if(V&&ph==='roll'&&S.dice.length&&!!cp.fast===!!prev[S.cur].fast){busy=true;render();bigBoard(true);(cp.fast?T:V).play(S,prev,()=>{setTimeout(()=>{bigBoard(false);busy=false;if(!S)return;render();after()},reduceMo?0:700)})}else{if(V)(cp.fast?T:V).sync(S);render();after()}}
 
 let SCR='intro',lastCard='';
 const SAVE='rr.save';
 const loadSave=()=>{try{const x=JSON.parse(localStorage.getItem(SAVE)||'null');return x&&x.S&&!x.S.winner?x:null}catch(e){return null}};
 const writeSave=()=>{if(ON)return;try{if(S&&!S.winner)localStorage.setItem(SAVE,JSON.stringify({mode:MODE,S,t:Date.now()}));else localStorage.removeItem(SAVE)}catch(e){}};
 const exitBtn=document.getElementById('exit');
+const reduceMo=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function bigBoard(on){stage.classList.toggle('full',on);stage.classList.toggle('mini',!on)}
 const use3d=()=>!!window.RR3D&&(()=>{try{return localStorage.getItem('rr.3d')!=='0'}catch(e){return true}})();
-function views(){[V,T].forEach(x=>x&&x.dispose&&x.dispose());V=T=null;stage.innerHTML='<div id="wv"></div><div id="tv"></div>';const wv=document.getElementById('wv'),tv=document.getElementById('tv');
+function views(){stage.classList.add('mini');stage.classList.remove('full');[V,T].forEach(x=>x&&x.dispose&&x.dispose());V=T=null;stage.innerHTML='<div id="wv"></div><div id="tv"></div>';const wv=document.getElementById('wv'),tv=document.getElementById('tv');
  if(use3d()){try{V=RR3D.Wheel3D(wv,C,COLORS);T=RR3D.Track3D(tv,C,COLORS)}catch(e){V=T=null}}
  if(!V||!T){V=Wheel(wv,C,COLORS);T=Track(tv,C,COLORS)}}
 const v3d=document.getElementById('v3d');
@@ -263,7 +274,7 @@ function applyRoom(rm,force){if(!ON||rm.code!==ON.code)return;if(!force&&rm.ver<
  const old=S,ns=rm.state;const prev=old.players.map(p=>({pos:p.pos,fast:p.fast}));const lb=old.log.length,ne=ns.log.length>=lb?ns.log.slice(lb):ns.log.slice(-3);
  S=ns;const cp=S.players[S.cur],moved=old.cur===S.cur&&ns.dice&&ns.dice.length&&old.phase==='roll';
  const after=()=>{if(!S)return;soundsFor(ne);const pd=ne.filter(e=>(e.text==='יום משכורת'||e.text==='דמי כיס')&&mineP(S.players.find(p=>p.id===e.p)));if(pd.length)toast('עברת ב'+C.words.salary+': '+S2(pd.reduce((s,e)=>s+e.amt,0)));render();if(ON&&ON.pending){const q=ON.pending;ON.pending=null;applyRoom(q,true)}};
- if(V&&moved&&!!cp.fast===!!prev[S.cur].fast){D=old;busy=true;render();(cp.fast?T:V).play(S,prev,()=>{busy=false;after()})}else{if(V)(cp.fast?T:V).sync(S);after()}}
+ if(V&&moved&&!!cp.fast===!!prev[S.cur].fast){D=old;busy=true;render();bigBoard(true);(cp.fast?T:V).play(S,prev,()=>{setTimeout(()=>{bigBoard(false);busy=false;after()},reduceMo?0:700)})}else{if(V)(cp.fast?T:V).sync(S);after()}}
 async function enterRoom(code){const rm=await NET.room(code);if(!rm){err='אין חדר כזה';SCR='online';return setup()}ON={code,ver:rm.ver,room:rm,evSeen:rm.state&&rm.state.evn||0};NET.saveRoom(code);NET.listen(code,r=>applyRoom(r));setMode(rm.mode);if(rm.status!=='lobby'&&rm.state){S=null;applyRoom(rm,true)}else{SCR='lobby';setup()}}
 function leaveOnline(){NET.stop();NET.saveRoom(null);ON=null;S=null;SCR='intro'}
 function endGame(){}

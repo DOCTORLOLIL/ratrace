@@ -57,8 +57,8 @@ function drawDisk(cv, B, W) {
     const g = x.createRadialGradient(c, c, R * 0.2, c, c, R); g.addColorStop(0, COL[t]); g.addColorStop(1, shade(COL[t], -0.25));
     x.fillStyle = g; x.fill(); x.strokeStyle = '#f6e2b3'; x.lineWidth = S * 0.004; x.stroke();
     x.save(); x.translate(c, c); x.rotate(k * w); x.textAlign = 'center'; x.fillStyle = (t === 'pay' || t === 'cfday') ? '#2b2000' : '#fff';
-    x.font = `900 ${S * (small ? 0.018 : 0.034)}px ${FONT}`; x.fillText(W.T[t] || '', 0, -R * 0.83);
-    x.font = `${S * (small ? 0.024 : 0.05)}px ${FONT}`; x.fillText(W.I[t] || '', 0, -R * (small ? 0.7 : 0.62));
+    x.font = `900 ${S * (small ? 0.026 : 0.052)}px ${FONT}`; x.lineWidth = S * 0.006; x.strokeStyle = '#0008'; x.strokeText(W.T[t] || '', 0, -R * 0.8); x.fillText(W.T[t] || '', 0, -R * 0.8);
+    x.font = `${S * (small ? 0.03 : 0.07)}px ${FONT}`; x.fillText(W.I[t] || '', 0, -R * (small ? 0.66 : 0.6));
     x.restore();
   }
 }
@@ -142,13 +142,18 @@ function wheelScene(st, C) {
   }
   document.fonts && document.fonts.ready.then(() => { if (board) { drawDisk(cv, board, W); tex.needsUpdate = true; } });
   const ham = hamster(scene); ham.group.position.set(0, -0.9, 1.4);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0x0a1434, metalness: 0.6, roughness: 0.35 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -4.15; floor.receiveShadow = true; scene.add(floor);
   let glow = 0;
   st.ticks.push(t => { ham.tick(t); bulbs.forEach((b, i) => b.material.emissiveIntensity = 0.6 + 0.6 * ((Math.floor(t * 2) + i) % 2)); hotMat.opacity = glow ? 0.25 + 0.2 * Math.sin(t * 6) : 0; });
   return { face, tokens, ham, build, R, get n() { return n; }, set glow(v) { glow = v; }, W };
 }
 
 export function Wheel3D(el, C, colors) {
-  const st = stage(el, 'wh3', '1 / 1.02', [0, 0.4, 21], [0, -0.2, 0]);
+  const st = stage(el, 'wh3', '1 / 1.02', [5.5, 3.2, 19], [0, -0.4, 0]);
+  // camera: a slow drift around the wheel, and a dolly in while the mouse runs
+  let zoom = 0, zt = 0; const cam = st.camera;
+  st.ticks.unshift(t => { zoom += (zt - zoom) * 0.06; const a = 0.28 + Math.sin(t * 0.2) * 0.08 - zoom * 0.2, d = 19.8 - zoom * 5.5; cam.position.set(Math.sin(a) * d, 3.2 - zoom * 1.6 + Math.sin(t * 0.3) * 0.2, Math.cos(a) * d); cam.lookAt(0, -0.4 - zoom * 0.3, 0); });
   const w = wheelScene(st, C);
   let phi = 0, lastKey = '';
   const setPhi = () => { w.face.rotation.z = phi; };
@@ -166,9 +171,9 @@ export function Wheel3D(el, C, colors) {
       if (pv.fast !== p.fast) { this.sync(S); return done && done(); }
       w.build(C.board); st.bub.hidden = true; w.glow = 0;
       const steps = S.dice.reduce((a, b) => a + b, 0), sl = Math.PI * 2 / w.n, from = phi, to = phi + steps * Math.PI * 2 + steps * sl;
-      w.ham.running = true; let last = Math.floor(from / sl);
+      w.ham.running = true; zt = 1; let last = Math.floor(from / sl);
       await anim(Math.min(2600, 900 + steps * 280), k => { const e = 1 - Math.pow(1 - k, 3); phi = from + (to - from) * e; setPhi(); const s = Math.floor(phi / sl); if (s !== last) { last = s; window.RRplay && window.RRplay('tick'); } w.ham.spinBy(-0.09 * (1 - e) - 0.01); });
-      w.ham.running = false; lastKey = S.cur + ':' + p.pos; dots(S); w.glow = 1;
+      w.ham.running = false; zt = 0; lastKey = S.cur + ':' + p.pos; dots(S); w.glow = 1;
       await wait(450); st.showBubble(w.W.B[C.board[p.pos]]);
       setTimeout(() => done && done(), reduce ? 0 : 600);
     },
