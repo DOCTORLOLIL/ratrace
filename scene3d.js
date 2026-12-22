@@ -26,7 +26,7 @@ function stage(el, cls, aspect, camPos, look) {
   const box = el.firstElementChild, canvas = box.querySelector('canvas');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0; // keeps the slice colors strong
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
@@ -165,7 +165,7 @@ function wheelScene(st, C) {
   const face = new THREE.Group(); diskG.add(face);
   const cv = document.createElement('canvas'); cv.width = cv.height = 2048;
   const tex = canvasTex(st.renderer, cv);
-  const plane = new THREE.Mesh(new THREE.CircleGeometry(R, 128), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.05 }));
+  const plane = new THREE.Mesh(new THREE.CircleGeometry(R, 128), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0, envMapIntensity: 0.4 }));
   plane.position.z = 0.005; plane.receiveShadow = true; face.add(plane);
   const bulbs = [];
   for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfff6c2, emissive: 0xffd76a, emissiveIntensity: 1 })); b.position.set(Math.sin(a) * (R + 0.12), Math.cos(a) * (R + 0.12), 0.16); diskG.add(b); bulbs.push(b); }
@@ -185,7 +185,7 @@ function wheelScene(st, C) {
   const floor = new THREE.Mesh(new THREE.CylinderGeometry(9, 9.4, 0.5, 96), new THREE.MeshPhysicalMaterial({ color: 0x0a1230, metalness: 0.2, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 }));
   floor.position.y = -4.4; floor.receiveShadow = true; scene.add(floor);
   const edge = new THREE.Mesh(new THREE.TorusGeometry(9.2, 0.09, 12, 160), gold()); edge.rotation.x = Math.PI / 2; edge.position.y = -4.15; scene.add(edge);
-  const spot = new THREE.SpotLight(0xfff1cc, 260, 40, 0.42, 0.55, 1.6); spot.position.set(0, 14, 6); spot.target.position.set(0, -1, 0); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); scene.add(spot, spot.target);
+  const spot = new THREE.SpotLight(0xfff1cc, 140, 40, 0.42, 0.55, 1.6); spot.position.set(0, 14, 6); spot.target.position.set(0, -1, 0); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); scene.add(spot, spot.target);
   let glow = 0;
   st.ticks.push(t => { ham.tick(t); bulbs.forEach((b, i) => b.material.emissiveIntensity = 0.6 + 0.6 * ((Math.floor(t * 2) + i) % 2)); hotMat.opacity = glow ? 0.25 + 0.2 * Math.sin(t * 6) : 0; });
   return { face, tokens, ham, build, R, get n() { return n; }, set glow(v) { glow = v; }, W };
