@@ -19,7 +19,7 @@ function Track(el, C, colors) {
   el.innerHTML = `<div class="tr"><svg viewBox="-16 -16 ${W + 32} ${H + 32}" aria-hidden="true">
 <defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#f2b705"/><stop offset="1" stop-color="#b7791f"/></linearGradient></defs>
 <rect x="${cx1 - r - 16}" y="${cy - r - 16}" width="${L1 + 2 * r + 32}" height="${2 * r + 32}" rx="${r + 16}" fill="url(#gold)" stroke="#7a5200" stroke-width="3"/>
-<rect x="${cx1 - r + 16}" y="${cy - r + 16}" width="${L1 + 2 * r - 32}" height="${2 * r - 32}" rx="${r - 16}" fill="#0b3d2e"/>
+<rect x="${cx1 - r + 16}" y="${cy - r + 16}" width="${L1 + 2 * r - 32}" height="${2 * r - 32}" rx="${r - 16}" fill="#0b1a45"/>
 ${B.map((b, k) => { const [x, y] = pos(k); return `<g class="sp${k}"><circle cx="${x}" cy="${y}" r="12.5" fill="${COL[b.t]}" stroke="#fff6d6" stroke-width="2"/><text x="${x}" y="${y + 4.5}" text-anchor="middle" font-size="12">${ICO[b.t]}</text></g>`; }).join('')}
 <g class="hot"></g><g class="toks"></g>
 <text x="200" y="118" text-anchor="middle" font-size="24" font-weight="900" fill="#f2b705" font-family="Rubik,Arial">המסלול המהיר</text>
