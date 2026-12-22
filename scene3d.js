@@ -56,9 +56,9 @@ function drawDisk(cv, B, W) {
     x.beginPath(); x.moveTo(c, c); x.arc(c, c, R, a0, a0 + w); x.closePath();
     const g = x.createRadialGradient(c, c, R * 0.2, c, c, R); g.addColorStop(0, COL[t]); g.addColorStop(1, shade(COL[t], -0.25));
     x.fillStyle = g; x.fill(); x.strokeStyle = '#f6e2b3'; x.lineWidth = S * 0.004; x.stroke();
-    x.save(); x.translate(c, c); x.rotate(k * w); x.textAlign = 'center'; x.fillStyle = (t === 'pay' || t === 'cfday') ? '#2b2000' : '#fff';
-    x.font = `900 ${S * (small ? 0.026 : 0.052)}px ${FONT}`; x.lineWidth = S * 0.006; x.strokeStyle = '#0008'; x.strokeText(W.T[t] || '', 0, -R * 0.8); x.fillText(W.T[t] || '', 0, -R * 0.8);
-    x.font = `${S * (small ? 0.03 : 0.07)}px ${FONT}`; x.fillText(W.I[t] || '', 0, -R * (small ? 0.66 : 0.6));
+    x.save(); x.translate(c, c); x.rotate(k * w); x.textAlign = 'center'; x.textBaseline = 'middle';
+    if (small) { x.fillStyle = (t === 'pay' || t === 'cfday') ? '#2b2000' : '#fff'; x.font = `900 ${S * 0.026}px ${FONT}`; x.fillText(W.T[t] || '', 0, -R * 0.8); x.font = `${S * 0.03}px ${FONT}`; x.fillText(W.I[t] || '', 0, -R * 0.66); }
+    else { x.shadowColor = '#000a'; x.shadowBlur = S * 0.01; x.font = `${S * 0.085}px ${FONT}`; x.fillText(W.I[t] || '', 0, -R * 0.74); x.shadowBlur = 0; }
     x.restore();
   }
 }
@@ -119,7 +119,7 @@ function hamster(scene) {
 // ---------- board on the wheel ----------
 function wheelScene(st, C) {
   const W = words(C), R = 4.6, scene = st.scene;
-  const diskG = new THREE.Group(); scene.add(diskG); diskG.position.set(0, 0.6, -2.2);
+  const diskG = new THREE.Group(); scene.add(diskG); diskG.position.set(0, 0.9, -2.6); diskG.rotation.x = -0.32;
   const back = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.12, R + 0.12, 0.45, 128), gold()); back.rotation.x = Math.PI / 2; back.position.z = -0.24; back.receiveShadow = true; diskG.add(back);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(R + 0.12, 0.16, 20, 160), gold()); diskG.add(rim);
   const face = new THREE.Group(); diskG.add(face);
@@ -141,9 +141,11 @@ function wheelScene(st, C) {
     const w = Math.PI * 2 / n; hot = new THREE.Mesh(new THREE.RingGeometry(R * 0.32, R * 0.99, 24, 1, Math.PI / 2 - w / 2, w), hotMat); hot.position.z = 0.03; diskG.add(hot);
   }
   document.fonts && document.fonts.ready.then(() => { if (board) { drawDisk(cv, board, W); tex.needsUpdate = true; } });
-  const ham = hamster(scene); ham.group.position.set(0, -0.9, 1.4);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0x0a1434, metalness: 0.6, roughness: 0.35 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -4.15; floor.receiveShadow = true; scene.add(floor);
+  const ham = hamster(scene); ham.group.position.set(0, -0.95, 2.4); ham.group.scale.setScalar(0.95);
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(9, 9.4, 0.5, 96), new THREE.MeshPhysicalMaterial({ color: 0x0a1230, metalness: 0.2, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 }));
+  floor.position.y = -4.4; floor.receiveShadow = true; scene.add(floor);
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(9.2, 0.09, 12, 160), gold()); edge.rotation.x = Math.PI / 2; edge.position.y = -4.15; scene.add(edge);
+  const spot = new THREE.SpotLight(0xfff1cc, 260, 40, 0.42, 0.55, 1.6); spot.position.set(0, 14, 6); spot.target.position.set(0, -1, 0); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); scene.add(spot, spot.target);
   let glow = 0;
   st.ticks.push(t => { ham.tick(t); bulbs.forEach((b, i) => b.material.emissiveIntensity = 0.6 + 0.6 * ((Math.floor(t * 2) + i) % 2)); hotMat.opacity = glow ? 0.25 + 0.2 * Math.sin(t * 6) : 0; });
   return { face, tokens, ham, build, R, get n() { return n; }, set glow(v) { glow = v; }, W };
