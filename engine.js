@@ -41,7 +41,7 @@ const RR = (function () {
   const totalCash = (S, p) => p.cash;
 
   /* ---------- movement ---------- */
-  function payday(S, C, p) { const c = calc(p); p.cash += c.cf; stat(p, 'pay', c.cf); log(S, p, 'יום משכורת', c.cf); if (p.cash < 0) loan(S, C, p, -p.cash); }
+  function payday(S, C, p) { const c = calc(p); p.cash += c.cf; stat(p, 'pay', c.cf); log(S, p, C.mode === 'kids' ? 'דמי כיס' : 'יום משכורת', c.cf); if (p.cash < 0) loan(S, C, p, -p.cash); }
   function move(S, C, p, steps) {
     const B = p.fast ? C.ft_board : C.board;
     for (let i = 0; i < steps; i++) {
