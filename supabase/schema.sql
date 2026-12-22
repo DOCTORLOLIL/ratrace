@@ -3,16 +3,19 @@ create extension if not exists pgcrypto with schema extensions;
 create table public.players (id uuid primary key default gen_random_uuid(), name text not null check (char_length(name) between 2 and 20), name_key text generated always as (lower(btrim(name))) stored unique, pin_hash text not null, pts int not null default 0, badges jsonb not null default '{}'::jsonb, games int not null default 0, wins int not null default 0, streak int not null default 0, last_day date, cpu_games int not null default 0, cpu_wins int not null default 0, fails int not null default 0, locked_until timestamptz, created_at timestamptz not null default now());
 create table public.sessions (token text primary key default encode(extensions.gen_random_bytes(24), 'hex'), player_id uuid not null references public.players(id) on delete cascade, created_at timestamptz not null default now());
 create table public.rooms (code text primary key check (code ~ '^[A-Z]{5}$'), mode text not null check (mode in ('adult','kids')), status text not null default 'lobby' check (status in ('lobby','playing','over')), host uuid not null references public.players(id), seats jsonb not null default '[]'::jsonb, state jsonb, ver int not null default 0, scored boolean not null default false, public_match boolean not null default false, result jsonb, updated_at timestamptz not null default now(), created_at timestamptz not null default now(), check (pg_column_size(state) < 500000));
+create table public.room_secrets (code text primary key references public.rooms(code) on delete cascade, secret jsonb not null); -- dice seed and decks, server only
 create table public.queue (player_id uuid primary key references public.players(id) on delete cascade, mode text not null check (mode in ('adult','kids')), room text, created_at timestamptz not null default now());
-create table public.helper_log (room text not null, player_id uuid not null, n int not null default 0, primary key (room, player_id));
-alter table public.players enable row level security; alter table public.sessions enable row level security; alter table public.rooms enable row level security; alter table public.queue enable row level security; alter table public.helper_log enable row level security;
+alter table public.players enable row level security; alter table public.sessions enable row level security; alter table public.rooms enable row level security; alter table public.queue enable row level security; alter table public.room_secrets enable row level security;
 create policy "read rooms" on public.rooms for select to anon, authenticated using (true);
 alter publication supabase_realtime add table public.rooms;
 
--- functions (all writes go through these)
+grant select on public.sessions to service_role; grant select, update on public.rooms to service_role; grant select, insert, update, delete on public.room_secrets to service_role; grant select on public.rooms to anon, authenticated;
+
+-- functions. Game moves are computed by the edge function supabase/functions/play (built with tools/build-server.py)
 CREATE OR REPLACE FUNCTION public._code()
  RETURNS text
  LANGUAGE plpgsql
+ SET search_path TO 'public'
 AS $function$
 declare c text; begin
   loop c := array_to_string(array(select chr(65 + floor(random()*26)::int) from generate_series(1,5)), '');
@@ -33,30 +36,6 @@ CREATE OR REPLACE FUNCTION public._profile(p uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$ select jsonb_build_object('id',id,'name',name,'pts',pts,'badges',badges,'games',games,'wins',wins,'cpu_games',cpu_games,'cpu_wins',cpu_wins) from players where id = p $function$
-;
-
-CREATE OR REPLACE FUNCTION public.rr_award_live(p_token text, p_code text, p_pid uuid, p_key text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare me uuid := _me(p_token); r rooms; v_pts int;
-begin
-  select * into r from rooms where code = p_code;
-  if not found or r.status <> 'playing' or me is null then return jsonb_build_object('err','x'); end if;
-  if not exists (select 1 from jsonb_array_elements(r.seats) s where (s->>'pid')::uuid = me) or not exists (select 1 from jsonb_array_elements(r.seats) s where (s->>'pid')::uuid = p_pid) then return jsonb_build_object('err','x'); end if;
-  if exists (select 1 from jsonb_array_elements(r.seats) s where (s->>'bot')::boolean) then return jsonb_build_object('err','cpu'); end if;
-  if p_key = 'helper' then v_pts := 5;
-    insert into helper_log values (p_code, p_pid, 1) on conflict (room, player_id) do update set n = helper_log.n + 1;
-    if (select n from helper_log where room = p_code and player_id = p_pid) > 30 then return jsonb_build_object('err','max'); end if;
-  elsif p_key = 'firstOut' then v_pts := 20;
-    if exists (select 1 from helper_log where room = p_code and player_id = '00000000-0000-0000-0000-000000000000') then return jsonb_build_object('err','dup'); end if;
-    insert into helper_log values (p_code, '00000000-0000-0000-0000-000000000000', 1);
-  else return jsonb_build_object('err','key'); end if;
-  update players set pts = players.pts + v_pts, badges = jsonb_set(badges, array[p_key], to_jsonb(coalesce((badges->>p_key)::int, 0) + 1)) where id = p_pid;
-  return jsonb_build_object('ok', true);
-end $function$
 ;
 
 CREATE OR REPLACE FUNCTION public.rr_bot(p_token text, p_code text, p_add boolean)
@@ -81,20 +60,6 @@ begin
 end $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.rr_cpu_game(p_token text, p_won boolean)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare me uuid := _me(p_token);
-begin
-  if me is null then return jsonb_build_object('err','x'); end if;
-  update players set cpu_games = cpu_games + 1, cpu_wins = cpu_wins + (case when p_won then 1 else 0 end) where id = me;
-  return jsonb_build_object('ok', true);
-end $function$
-;
-
 CREATE OR REPLACE FUNCTION public.rr_create_room(p_token text, p_mode text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -107,48 +72,6 @@ begin
   c := _code();
   insert into rooms(code, mode, host, seats) values (c, p_mode, me, jsonb_build_array(jsonb_build_object('pid', me, 'name', (select name from players where id = me), 'prof', -1, 'dream', -1)));
   return jsonb_build_object('code', c);
-end $function$
-;
-
-CREATE OR REPLACE FUNCTION public.rr_finish(p_token text, p_code text, p_awards jsonb, p_winner uuid)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare me uuid := _me(p_token); r rooms; a jsonb; bots int; pid uuid; pl players; outl jsonb := '[]'::jsonb;
-  allowed jsonb := '{"winDream":90,"winGoal":100,"winQuitFast":70,"winQuitRace":40,"escaped":30,"finished":30,"saver":10}';
-begin
-  select * into r from rooms where code = p_code for update;
-  if not found or r.scored then return jsonb_build_object('err','כבר נרשם'); end if;
-  if not exists (select 1 from jsonb_array_elements(r.seats) s where (s->>'pid')::uuid = me) then return jsonb_build_object('err','לא בחדר'); end if;
-  select count(*) filter (where (s->>'bot')::boolean) into bots from jsonb_array_elements(r.seats) s;
-  if bots > 0 then
-    update players set cpu_games = cpu_games + 1, cpu_wins = cpu_wins + (case when id = p_winner then 1 else 0 end)
-      where id in (select (s->>'pid')::uuid from jsonb_array_elements(r.seats) s where s ? 'pid');
-    update rooms set scored = true, status = 'over', result = '[]'::jsonb where code = p_code;
-    return jsonb_build_object('ok', true, 'cpu', true);
-  end if;
-  -- awards computed by the game (checked against the allowed list and the room's seats)
-  for a in select * from jsonb_array_elements(p_awards) loop
-    pid := (a->>'pid')::uuid;
-    if not exists (select 1 from jsonb_array_elements(r.seats) s where (s->>'pid')::uuid = pid) or not (allowed ? (a->>'key')) then continue; end if;
-    outl := outl || jsonb_build_array(jsonb_build_object('pid', pid, 'key', a->>'key', 'pts', (allowed->>(a->>'key'))::int));
-  end loop;
-  -- streak and daily bonus come from the server's own records
-  for pl in select * from players where id in (select (s->>'pid')::uuid from jsonb_array_elements(r.seats) s where s ? 'pid') loop
-    if pl.id = p_winner and pl.streak + 1 >= 2 then outl := outl || jsonb_build_array(jsonb_build_object('pid', pl.id, 'key', 'streak', 'pts', 5)); end if;
-    if pl.last_day is distinct from current_date then outl := outl || jsonb_build_array(jsonb_build_object('pid', pl.id, 'key', 'daily', 'pts', 5)); end if;
-  end loop;
-  for a in select * from jsonb_array_elements(outl) loop
-    update players set pts = pts + (a->>'pts')::int,
-      badges = jsonb_set(badges, array[a->>'key'], to_jsonb(coalesce((badges->>(a->>'key'))::int, 0) + 1)) where id = (a->>'pid')::uuid;
-  end loop;
-  update players set games = games + 1, wins = wins + (case when id = p_winner then 1 else 0 end),
-    streak = case when id = p_winner then streak + 1 else 0 end, last_day = current_date
-    where id in (select (s->>'pid')::uuid from jsonb_array_elements(r.seats) s where s ? 'pid');
-  update rooms set scored = true, status = 'over', result = outl where code = p_code;
-  return jsonb_build_object('ok', true, 'awards', outl);
 end $function$
 ;
 
@@ -240,24 +163,6 @@ CREATE OR REPLACE FUNCTION public.rr_me(p_token text)
 AS $function$ select _profile(_me(p_token)) $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.rr_push(p_token text, p_code text, p_ver integer, p_state jsonb, p_status text DEFAULT NULL::text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare me uuid := _me(p_token); r rooms;
-begin
-  select * into r from rooms where code = p_code for update;
-  if not found then return jsonb_build_object('err','אין חדר'); end if;
-  if not exists (select 1 from jsonb_array_elements(r.seats) s where (s->>'pid')::uuid = me) then return jsonb_build_object('err','לא בחדר'); end if;
-  if r.ver <> p_ver then return jsonb_build_object('err','stale', 'ver', r.ver); end if;
-  if r.status = 'lobby' and me <> r.host then return jsonb_build_object('err','רק המארח מתחיל'); end if;
-  update rooms set state = p_state, ver = ver + 1, status = coalesce(p_status, case when status = 'lobby' then 'playing' else status end), updated_at = now() where code = p_code;
-  return jsonb_build_object('ok', true, 'ver', r.ver + 1);
-end $function$
-;
-
 CREATE OR REPLACE FUNCTION public.rr_seat(p_token text, p_code text, p_prof integer, p_dream integer)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -281,4 +186,36 @@ CREATE OR REPLACE FUNCTION public.rr_unmatch(p_token text)
 AS $function$ delete from queue where player_id = _me(p_token) and room is null $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.srv_badge(p uuid, k text, n integer)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$ update players set pts = pts + n, badges = jsonb_set(badges, array[k], to_jsonb(coalesce((badges->>k)::int, 0) + 1)) where id = p $function$
+;
+
+CREATE OR REPLACE FUNCTION public.srv_end(p_pids uuid[], p_winner uuid, p_cpu boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare pl players; outl jsonb := '[]'::jsonb;
+begin
+  if p_cpu then
+    update players set cpu_games = cpu_games + 1, cpu_wins = cpu_wins + (case when id = p_winner then 1 else 0 end) where id = any(p_pids);
+    return outl;
+  end if;
+  for pl in select * from players where id = any(p_pids) loop
+    if pl.id = p_winner and pl.streak + 1 >= 2 then outl := outl || jsonb_build_array(jsonb_build_object('pid', pl.id, 'key', 'streak', 'pts', 5)); perform srv_badge(pl.id, 'streak', 5); end if;
+    if pl.last_day is distinct from current_date then outl := outl || jsonb_build_array(jsonb_build_object('pid', pl.id, 'key', 'daily', 'pts', 5)); perform srv_badge(pl.id, 'daily', 5); end if;
+  end loop;
+  update players set games = games + 1, wins = wins + (case when id = p_winner then 1 else 0 end),
+    streak = case when id = p_winner then streak + 1 else 0 end, last_day = current_date where id = any(p_pids);
+  return outl;
+end $function$
+;
+
 revoke all on function public._me(text), public._profile(uuid), public._code() from anon, authenticated, public;
+revoke all on function public.srv_badge(uuid,text,int), public.srv_end(uuid[],uuid,boolean) from public, anon, authenticated;
+grant execute on function public.srv_badge(uuid,text,int), public.srv_end(uuid[],uuid,boolean) to service_role;

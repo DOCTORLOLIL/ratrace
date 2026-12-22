@@ -141,7 +141,7 @@ let lastTick=0;function play(n){if(muted)return;if(n==='tick'){const t=performan
 window.RRplay=play;
 function soundsFor(entries){const t=entries.map(e=>e.text).join('|');if(/ניצח|יצא ממרוץ/.test(t))return play('jackpot');if(/הוצאה מותרת|פיטורים|נזק|תביעה|גירושין|ביקורת/.test(t))play('lose');else if(/משכורת|דמי כיס|יום תזרים|מכר|נמכרה/.test(t))play('coin');if(/הלוואה מהבנק/.test(t))setTimeout(()=>play('ding'),250)}
 function toast(msg){const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.append(d);setTimeout(()=>d.remove(),2600)}
-function doAct(fn){if(busy)return;D=JSON.parse(JSON.stringify(S));const lb=S.log.length,who=S.players[S.cur].id;const after=()=>{if(!S)return;const ne=S.log.slice(lb);soundsFor(ne);{const la=RRScore.liveAwards(S,ne);announce(la);if(ON)la.forEach(x=>NET.live(ON.code,x.pid,x.key))}if(S.winner)endGame();writeSave();const pd=ne.filter(e=>(e.text==='יום משכורת'||e.text==='דמי כיס')&&e.p===who);if(pd.length)toast('עברת ב'+C.words.salary+': '+S2(pd.reduce((s,e)=>s+e.amt,0)))};const prev=S.players.map(p=>({pos:p.pos,fast:p.fast}));const ph=S.phase,pc=S.cur;fn();if(S.players[pc]&&mineP(S.players[pc])&&!S.players[pc].away)S.players[pc].missed=0;onTurnChange(pc);if(S.winner)endGame();if(ON)pushState();const cp=S.players[S.cur];if(V&&ph==='roll'&&S.dice.length&&!!cp.fast===!!prev[S.cur].fast){busy=true;render();(cp.fast?T:V).play(S,prev,()=>{busy=false;if(!S)return;render();after()})}else{if(V)(cp.fast?T:V).sync(S);render();after()}}
+function doAct(fn){if(busy||ON)return;D=JSON.parse(JSON.stringify(S));const lb=S.log.length,who=S.players[S.cur].id;const after=()=>{if(!S)return;const ne=S.log.slice(lb);soundsFor(ne);writeSave();const pd=ne.filter(e=>(e.text==='יום משכורת'||e.text==='דמי כיס')&&e.p===who);if(pd.length)toast('עברת ב'+C.words.salary+': '+S2(pd.reduce((s,e)=>s+e.amt,0)))};const prev=S.players.map(p=>({pos:p.pos,fast:p.fast}));const ph=S.phase,pc=S.cur;fn();const cp=S.players[S.cur];if(V&&ph==='roll'&&S.dice.length&&!!cp.fast===!!prev[S.cur].fast){busy=true;render();(cp.fast?T:V).play(S,prev,()=>{busy=false;if(!S)return;render();after()})}else{if(V)(cp.fast?T:V).sync(S);render();after()}}
 
 let SCR='intro',lastCard='';
 const SAVE='rr.save';
@@ -193,8 +193,7 @@ else if(SCR==='lobby'&&ON){const rm=ON.room,host=rm.host===myUid(),mine=rm.seats
  const sc=()=>NET.seat(rm.code,+document.getElementById('lprof').value,+document.getElementById('ldream').value);document.getElementById('lprof').onchange=sc;document.getElementById('ldream').onchange=sc;
  document.getElementById('lout').onclick=()=>{leaveOnline();setup()};
  if(host){document.getElementById('lb1').onclick=()=>NET.bot(rm.code,true);document.getElementById('lb0').onclick=()=>NET.bot(rm.code,false);
-  document.getElementById('lgo').onclick=async()=>{const rr=await NET.room(rm.code);const seats=rr.seats;const defs=seats.map((x,i)=>({id:'p'+i,uid:x.pid||null,name:x.name,bot:!!x.bot,prof:x.prof<0?Math.floor(Math.random()*C.professions.length):x.prof,dream:x.dream<0?Math.floor(Math.random()*C.dreams.length):x.dream}));
-   const st=RR.create(C,defs,Date.now());st.turnAt=Date.now();const r=await NET.push(rm.code,rr.ver,st,'playing');if(r.err){document.getElementById('le2').textContent=r.err==='stale'?'משהו השתנה בחדר, נסו שוב':r.err;return}play('jackpot')}}}
+  document.getElementById('lgo').onclick=async()=>{const r=await NET.play(rm.code,'start');if(r.err){document.getElementById('le2').textContent=r.err;return}play('jackpot');applyRoom(Object.assign({},rm,{state:r.state,ver:r.ver,status:'playing'}),true)}}}
 else{
 app.innerHTML=`<div class="scr fade"><h2 class="logo gt" style="font-size:clamp(34px,8vw,56px)">מי משחק?</h2><div class="panel setup"><p class="small" style="margin-top:0">${MODE==='kids'?'גרסת ילדים':'גרסת מבוגרים'} · לכל שחקן: שם, ${C.words.prof} וחלום</p><div id="rows"></div>
 <div class="row"><button class="btn ghost" id="add">+ שחקן</button><button class="btn" id="go" style="flex:1">יוצאים לדרך!</button></div></div><button class="btn ghost" data-s="version">חזרה</button></div>`;
@@ -211,7 +210,7 @@ app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const s=b.dataset.s;i
  if(s==='local'){FLOW='local';SCR='version';return setup()}
  SCR=s;setup()});
 app.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{setMode(b.dataset.v);SCR=FLOW==='online'?'online':'players';setup()})}
-exitBtn.onclick=()=>{const m=document.createElement('div');m.className='modal';if(ON&&S&&!S.winner&&S.players.some(p=>p.uid&&p.uid!==myUid()&&!p.quit)){m.innerHTML=`<div class="panel fade"><h3>לצאת מהמשחק?</h3><p><b>שימו לב: יציאה ממשחק מול אנשים נחשבת הפסד.</b></p><div class="row" style="justify-content:center"><button class="btn red" data-x="q">יציאה והפסד</button><button class="btn ghost" data-x="0">המשך לשחק</button></div></div>`;document.body.append(m);m.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;m.remove();if(b.dataset.x==='q'){const me=S.players.find(p=>p.uid===myUid());if(me){RR.quit(S,C,me.id);if(S.winner)endGame();pushState()}pushing.then(()=>{leaveOnline();render()})}};return}
+exitBtn.onclick=()=>{const m=document.createElement('div');m.className='modal';if(ON&&S&&!S.winner&&S.players.some(p=>p.uid&&p.uid!==myUid()&&!p.quit)){m.innerHTML=`<div class="panel fade"><h3>לצאת מהמשחק?</h3><p><b>שימו לב: יציאה ממשחק מול אנשים נחשבת הפסד.</b></p><div class="row" style="justify-content:center"><button class="btn red" data-x="q">יציאה והפסד</button><button class="btn ghost" data-x="0">המשך לשחק</button></div></div>`;document.body.append(m);m.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;m.remove();if(b.dataset.x==='q'){NET.play(ON.code,'quit').then(()=>{leaveOnline();render()})}};return}
 if(ON){leaveOnline();return render()}m.innerHTML=`<div class="panel fade"><h3>לצאת מהמשחק?</h3><p>המשחק נשמר, ואפשר להמשיך אותו מאותה נקודה ממסך הפתיחה.</p><div class="row" style="justify-content:center"><button class="btn" data-x="1">שמירה ויציאה</button><button class="btn ghost" data-x="0">המשך לשחק</button></div></div>`;document.body.append(m);m.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;m.remove();if(b.dataset.x==='1'){clearTimeout(botTimer);writeSave();S=null;SCR='intro';render()}}};
 let annQ=[],annOn=false;
 function announce(list){if(!list||!list.length)return;annQ.push(...list);if(!annOn)nextAnn()}
@@ -223,26 +222,26 @@ const myUid=()=>NET.me&&NET.me.id;
 const mineP=p=>!ON||(p&&p.uid&&p.uid===myUid());
 const actorUid=()=>{if(!S)return null;const h=S.players.find(p=>p.uid&&!p.quit);return h&&h.uid};// first active human runs the computer players
 const iRun=()=>!ON||actorUid()===myUid();
-let pushing=Promise.resolve();
-function pushState(){if(!ON||!S)return;const snap=JSON.parse(JSON.stringify(S)),st=S.winner?'over':null;pushing=pushing.then(async()=>{const r=await NET.push(ON.code,ON.ver,snap,st);if(r.ok){ON.ver=r.ver}else if(r.err==='stale'){const rm=await NET.room(ON.code);if(rm)applyRoom(rm,true);err='מישהו אחר שיחק באותו רגע. נסו שוב.';render()}else{err=r.err||'שגיאה';render()}})}
+let pushing=Promise.resolve(),waiting=false;
+// send one move to the game server; the answer (and every other player's move) arrives as the new room state
+async function srv(op,a){if(!ON||waiting)return;waiting=true;err='';render();const r=await NET.play(ON.code,op,a);waiting=false;
+ if(r.err){if(r.err==='stale'){const rm=await NET.room(ON.code);if(rm)applyRoom(rm,true)}else if(r.err!=='עוד לא'&&r.err!=='לא תור של המחשב'){err=r.err==='short'?`חסרים ${M(r.r&&r.r.short||r.short)}. אפשר לקחת הלוואה.`:r.err}render();return r}
+ applyRoom(Object.assign({},ON.room,{state:r.state,ver:r.ver,status:r.state.winner?'over':'playing'}));return r}
 function applyRoom(rm,force){if(!ON||rm.code!==ON.code)return;if(!force&&rm.ver<=ON.ver)return;ON.ver=rm.ver;ON.room=rm;
- if(rm.result&&!ON.resDone){ON.resDone=true;const nm=Object.fromEntries((rm.seats||[]).filter(s=>s.pid).map(s=>[s.pid,s.name]));announce(rm.result.map(a=>({who:nm[a.pid]||'',name:RRScore.B[a.key].n,icon:RRScore.B[a.key].i,pts:a.pts})));NET.refresh()}
  if(rm.status==='lobby'||!rm.state){if(SCR==='lobby'&&!S)setup();return}
+ const evs=(rm.state.events||[]).filter(e=>e.n>(ON.evSeen||0));if(evs.length){ON.evSeen=Math.max(...evs.map(e=>e.n));const nm=Object.fromEntries(rm.state.players.filter(p=>p.uid).map(p=>[p.uid,p.name]));announce(evs.map(a=>({who:nm[a.pid]||'',name:RRScore.B[a.key].n,icon:RRScore.B[a.key].i,pts:a.pts})));if(evs.some(e=>e.pid===myUid()))NET.refresh()}
  if(!S){S=rm.state;setMode(rm.mode);lastCard='';views();stage.hidden=false;exitBtn.hidden=false;render();return}
  if(busy){ON.pending=rm;return}
  const old=S,ns=rm.state;const prev=old.players.map(p=>({pos:p.pos,fast:p.fast}));const lb=old.log.length,ne=ns.log.length>=lb?ns.log.slice(lb):ns.log.slice(-3);
- S=ns;S.sc=S.sc||old.sc;const cp=S.players[S.cur],moved=old.cur===S.cur&&ns.dice&&ns.dice.length&&old.phase==='roll';
- const after=()=>{if(!S)return;soundsFor(ne);announce(RRScore.liveAwards(S,ne));if(S.winner&&iRun()&&!(S.sc&&S.sc.ended))endGame();render();if(ON&&ON.pending){const q=ON.pending;ON.pending=null;applyRoom(q,true)}};
+ S=ns;const cp=S.players[S.cur],moved=old.cur===S.cur&&ns.dice&&ns.dice.length&&old.phase==='roll';
+ const after=()=>{if(!S)return;soundsFor(ne);const pd=ne.filter(e=>(e.text==='יום משכורת'||e.text==='דמי כיס')&&mineP(S.players.find(p=>p.id===e.p)));if(pd.length)toast('עברת ב'+C.words.salary+': '+S2(pd.reduce((s,e)=>s+e.amt,0)));render();if(ON&&ON.pending){const q=ON.pending;ON.pending=null;applyRoom(q,true)}};
  if(V&&moved&&!!cp.fast===!!prev[S.cur].fast){D=old;busy=true;render();(cp.fast?T:V).play(S,prev,()=>{busy=false;after()})}else{if(V)(cp.fast?T:V).sync(S);after()}}
-async function enterRoom(code){const rm=await NET.room(code);if(!rm){err='אין חדר כזה';return setup()}ON={code,ver:rm.ver,room:rm};NET.saveRoom(code);NET.listen(code,r=>applyRoom(r));setMode(rm.mode);if(rm.status!=='lobby'&&rm.state){S=null;applyRoom(rm,true)}else{SCR='lobby';setup()}}
+async function enterRoom(code){const rm=await NET.room(code);if(!rm){err='אין חדר כזה';SCR='online';return setup()}ON={code,ver:rm.ver,room:rm,evSeen:rm.state&&rm.state.evn||0};NET.saveRoom(code);NET.listen(code,r=>applyRoom(r));setMode(rm.mode);if(rm.status!=='lobby'&&rm.state){S=null;applyRoom(rm,true)}else{SCR='lobby';setup()}}
 function leaveOnline(){NET.stop();NET.saveRoom(null);ON=null;S=null;SCR='intro'}
-function endGame(){if(!S||!S.winner)return;S.sc=S.sc||{};if(S.sc.ended)return;if(ON&&!iRun())return;S.sc.ended=true;
- if(ON){if(iRun()){const w=S.players.find(p=>p.id===S.winner.id);NET.finish(ON.code,RRScore.endAwards(S),w&&w.uid).then(r=>{if(r&&r.awards&&ON)applyRoom(Object.assign({},ON.room,{result:r.awards,ver:ON.ver+1}),true)})}}
- else if(NET.token&&S.players.some(p=>p.bot)){const me=S.players.find(p=>!p.bot);NET.cpuGame(me&&me.id===S.winner.id).then(()=>NET.refresh())}}
-// the player whose turn it is has been away for 2 minutes: the computer plays for them; after 3 such turns they are out
-setInterval(()=>{if(!ON||!S||S.winner||busy||!iRun())return;const p=S.players[S.cur];if(p.bot||p.quit||p.away||p.uid===myUid())return;if(Date.now()-(S.turnAt||Date.now())>120000){p.away=true;pushState();render()}},5000);
-function onTurnChange(prevCur){if(!S)return;const pp=S.players[prevCur];if(pp&&pp.away&&S.cur!==prevCur){pp.away=false;pp.missed=(pp.missed||0)+1;if(pp.missed>=3)RR.quit(S,C,pp.id)}}
-
+function endGame(){}
+// the player whose turn it is has been away for 2 minutes: ask the server to let the computer play for them
+setInterval(()=>{if(!ON||!S||S.winner||busy||waiting||!iRun())return;const p=S.players[S.cur];if(p.bot||p.quit||p.away||p.uid===myUid())return;if(Date.now()-(S.turnAt||Date.now())>120000)srv('away')},5000);
+function onTurnChange(){}
 function trail(){let h='<div class="trail"><i></i>';for(let i=0;i<14;i++)h+=`<b style="left:${40+Math.random()*30}%;top:${30+Math.random()*40}%;--x:${-80-Math.random()*260}px;--y:${-40-Math.random()*160}px;animation-delay:${Math.random()*.35}s"></b>`;return h+'</div>'}
 
 function cardHTML(){if(!S.card)return'';const W=C.words;const k=S.card.deck;
@@ -281,9 +280,9 @@ status.textContent=S.winner?'המשחק הסתיים':`סיבוב ${S.round} · 
 const tok=i=>S.players.filter(o=>o.pos===i&&!!o.fast===!!p.fast).map(o=>`<span class="tok" style="background:${COLORS[S.players.indexOf(o)]}" title="${esc(o.name)}"></span>`).join('');
 const board=B.map((s,i)=>{const t=p.fast?s.t:s;return `<div class="sp ${p.fast?(['lawsuit','audit','divorce','health','partner','repairs'].includes(t)?'ev':t):t}"><span>${p.fast?FTN[t]:SPN[t]}</span><div class="toks">${tok(i)}</div></div>`}).join('');
 const c=RR.calc(p);const ck=S.card?[S.round,S.cur,S.card.deck,S.card.id??S.card.idx].join(':'):'',ch=cardHTML(),fly=!!ch&&ck!==lastCard&&!busy;if(!busy)lastCard=ck;if(fly)play('whoosh');if(!busy)writeSave();
-app.innerHTML=`${S.winner?`<div class="panel fade" style="text-align:center"><h2 class="logo gt" style="font-size:44px">🏆 ${esc(S.players.find(x=>x.id===S.winner.id).name)} ניצח!</h2>${S.winner.how==='quit'?'<p>היריבים פרשו.</p>':''}${ON&&ON.room&&ON.room.result&&ON.room.result.length?`<div class="row" style="justify-content:center">${Object.entries(ON.room.result.reduce((m,a)=>(m[a.pid]=(m[a.pid]||0)+a.pts,m),{})).map(([pid,v])=>`<span class="pl" style="margin:0">${esc((S.players.find(o=>o.uid===pid)||{}).name)}: <b class="gt m">+${v}</b></span>`).join('')}</div>`:''}${!ON&&RRScore.vsCpu(S)?'<p class="small">משחק מול המחשב: נספר בטבלה כמשחק נגד המחשב, בלי נקודות.</p>':''}<div class="row" style="justify-content:center"><button class="btn" data-a="new">משחק חדש</button><button class="btn ghost" data-a="board">🏆 טבלת שיאים</button></div></div>`:''}
+app.innerHTML=`${S.winner?`<div class="panel fade" style="text-align:center"><h2 class="logo gt" style="font-size:44px">🏆 ${esc(S.players.find(x=>x.id===S.winner.id).name)} ניצח!</h2>${S.winner.how==='quit'?'<p>היריבים פרשו.</p>':''}${ON&&S.events&&S.events.length?`<div class="row" style="justify-content:center">${Object.entries(S.events.reduce((m,a)=>(m[a.pid]=(m[a.pid]||0)+a.pts,m),{})).map(([pid,v])=>`<span class="pl" style="margin:0">${esc((S.players.find(o=>o.uid===pid)||{}).name)}: <b class="gt m">+${v}</b></span>`).join('')}</div>`:''}${!ON&&RRScore.vsCpu(S)?'<p class="small">משחק מול המחשב: נספר בטבלה כמשחק נגד המחשב, בלי נקודות.</p>':''}<div class="row" style="justify-content:center"><button class="btn" data-a="new">משחק חדש</button><button class="btn ghost" data-a="board">🏆 טבלת שיאים</button></div></div>`:''}
 <p class="small">${p.fast?'המסלול המהיר':'מרוץ העכברים'} · הלוח של ${esc(p.name)}</p>${V?'':`<div class="board">${board}</div>`}
-<div class="grid"><div class="panel"><h3>${esc(p.name)}${p.bot?' (מחשב)':''}</h3>${ch?`<div class="lux ${fly?'fly':''}">${fly?trail():''}${ch}</div>`:''}<div class="err">${esc(err)}</div><div class="row">${S.winner?'':busy?'<span class="small">…</span>':p.bot||p.away?(sellers().length?'':`<span class="small">${p.away?esc(p.name)+' לא כאן, המחשב משחק במקומו…':'המחשב משחק…'}</span>`):mineP(p)?actionsHTML(p):`<span class="small">התור של ${esc(p.name)}…</span>`}</div>${sellersHTML()}
+<div class="grid"><div class="panel"><h3>${esc(p.name)}${p.bot?' (מחשב)':''}</h3>${ch?`<div class="lux ${fly?'fly':''}">${fly?trail():''}${ch}</div>`:''}<div class="err">${esc(err)}</div><div class="row">${S.winner?'':busy||waiting?'<span class="small">…</span>':p.bot||p.away?(sellers().length?'':`<span class="small">${p.away?esc(p.name)+' לא כאן, המחשב משחק במקומו…':'המחשב משחק…'}</span>`):mineP(p)?actionsHTML(p):`<span class="small">התור של ${esc(p.name)}…</span>`}</div>${sellersHTML()}
 ${mineP(p)&&!p.bot&&!p.fast&&c.pas>c.exp?'<div class="row"><button class="btn" data-a="fast">יציאה למסלול המהיר!</button></div>':''}
 ${mineP(p)&&!p.bot&&!p.fast?`<div class="row"><button class="btn ghost" data-a="loan">הלוואה ${M(C.rules.loan_unit)}</button><button class="btn ghost" data-a="repay">החזר ${M(C.rules.loan_unit)}</button></div>`:''}
 <h3 style="margin-top:14px">יומן</h3><div class="log">${S.log.slice(-25).reverse().map(e=>`<div>${esc((S.players.find(x=>x.id===e.p)||{}).name||'')} · ${esc(e.text)} ${e.amt?`<b class="m">${S2(e.amt)}</b>`:''}</div>`).join('')}</div></div>
@@ -291,20 +290,22 @@ ${mineP(p)&&!p.bot&&!p.fast?`<div class="row"><button class="btn ghost" data-a="
 מזומן <b class="m">${M(o.cash)}</b> · ${o.fast?`יום תזרים <b class="m">${M(o.ft.cfday)}</b>`:`${C.words.cf} <b class="m">${M(k.cf)}</b>`}
 ${o.fast?`<div class="bar"><i style="width:${Math.min(100,(o.ft.cfday-o.ft.base)/C.rules.ft_goal*100)}%"></i></div>`:`<div class="bar"><i style="width:${k.exp?Math.min(100,k.pas/k.exp*100):0}%"></i></div><span class="small">פסיבי ${M(k.pas)} מתוך ${M(k.exp)} · נכסים ${o.assets.length} · מניות ${o.stocks.reduce((s,x)=>s+x.qty,0)}${o.kids?' · '+C.words.kids+' '+o.kids:''}</span>`}
 ${o.fast?'':`<div>חוב לבנק: <b class="m">${M(o.loan)}</b>${o.loan?` <span class="small">(החזר ${M(o.loan/10)} בחודש)</span>`:''}</div>`}<div class="small">חלום: ${esc(C.dreams[o.dream].name)}${o.dreamMul>1?' (כפול)':''}</div></div>`}).join('')}</div></div>`;
-clearTimeout(botTimer);if((p.bot||p.away)&&iRun()&&!S.winner&&!busy){const wait=sellers().length?(ON?12000:0):700;if(wait)botTimer=setTimeout(()=>{err='';doAct(()=>RR.bot(S,C))},wait)}}
+clearTimeout(botTimer);if((p.bot||p.away)&&iRun()&&!S.winner&&!busy){const wait=sellers().length?(ON?12000:0):700;if(wait)botTimer=setTimeout(()=>{err='';ON?srv('bot'):doAct(()=>RR.bot(S,C))},wait)}}
 
 app.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,p=S&&S.players[S.cur];let r={ok:1};
 if(a==='new'){if(ON)leaveOnline();S=null;writeSave();SCR='intro';return render()}
 if(a==='board'){if(ON)leaveOnline();S=null;writeSave();SCR='board';return render()}
 const q=()=>Math.floor(N((document.getElementById('qty')||{}).value));
 const map={roll:['roll'],roll1:['roll',{dice:1}],roll2:['roll',{dice:2}],roll3:['roll',{dice:3}],small:['deal',{size:'small'}],big:['deal',{size:'big'}],pass:['pass'],buy:['buy'],donate:['donate'],ftbuy:['ftbuy'],buydream:['buydream'],end:['end'],fast:['enter_fast'],loan:['loan',{amount:C.rules.loan_unit}],repay:['repay',{what:'loan',amount:C.rules.loan_unit}]};
-if(busy)return;if(map[a]&&!mineP(p))return;if(map[a]){doAct(()=>{r=RR.act(S,C,p.id,map[a][0],map[a][1])});err=r.err?(r.err==='short'?`חסרים ${M(r.short)}. ${S.players[S.cur].fast?'במסלול המהיר אין הלוואות.':'אפשר לקחת הלוואה.'}`:r.err):'';if(r.err)render();return}
+if(busy)return;if(map[a]&&!mineP(p))return;
+if(ON){const g={buyq:['buy',{qty:q()}],sellq:['sell_stock',{qty:q()}],osell:['sell_stock',{qty:Math.floor(N((document.getElementById('q_'+t.dataset.p)||{}).value))},t.dataset.p],sellasset:['sell_asset',{id:t.dataset.id},t.dataset.p]}[a]||(map[a]&&[map[a][0],map[a][1]||{}]);if(g)srv('act',{type:g[0],args:g[1],pid:g[2]});return}
+if(map[a]){doAct(()=>{r=RR.act(S,C,p.id,map[a][0],map[a][1])});err=r.err?(r.err==='short'?`חסרים ${M(r.short)}. ${S.players[S.cur].fast?'במסלול המהיר אין הלוואות.':'אפשר לקחת הלוואה.'}`:r.err):'';if(r.err)render();return}
 if(a==='buyq')r=RR.act(S,C,p.id,'buy',{qty:q()});
 if(a==='sellq')r=RR.act(S,C,p.id,'sell_stock',{qty:q()});
 if(a==='osell')r=RR.act(S,C,t.dataset.p,'sell_stock',{qty:Math.floor(N((document.getElementById('q_'+t.dataset.p)||{}).value))});
-if(a==='botgo'){err='';return doAct(()=>RR.bot(S,C))}
+if(a==='botgo'){err='';return ON?srv('bot'):doAct(()=>RR.bot(S,C))}
 if(a==='sellasset')r=RR.act(S,C,t.dataset.p,'sell_asset',{id:t.dataset.id});
-err=r.err?(r.err==='short'?`חסרים ${M(r.short)}. ${S.players[S.cur].fast?'במסלול המהיר אין הלוואות.':'אפשר לקחת הלוואה.'}`:r.err):'';if(ON&&!r.err)pushState();render()});
+err=r.err?(r.err==='short'?`חסרים ${M(r.short)}. ${S.players[S.cur].fast?'במסלול המהיר אין הלוואות.':'אפשר לקחת הלוואה.'}`:r.err):'';render()});
 const mb=document.getElementById('mute');const ml=()=>mb.textContent=muted?'צליל: כבוי':'צליל: פועל';ml();mb.onclick=()=>{muted=!muted;try{localStorage.setItem('rr.mute',muted?'1':'0')}catch(e){}ml();if(!muted)play('coin')};
 render();
 NET.refresh().then(()=>{if(!S)setup();const q=new URLSearchParams(location.search).get('room');if(q&&/^[A-Za-z]{5}$/.test(q)){history.replaceState(null,'',location.pathname);FLOW='online';if(!NET.token){NET.pendingRoom=q.toUpperCase();SCR='login';return setup()}NET.join(q.toUpperCase()).then(r=>{if(r.err){err=r.err;SCR='online';return setup()}enterRoom(r.code)})}});

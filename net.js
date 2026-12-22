@@ -17,12 +17,13 @@ const NET = (() => {
   N.join = code => rpc('rr_join', { p_token: N.token, p_code: code });
   N.seat = (code, prof, dream) => rpc('rr_seat', { p_token: N.token, p_code: code, p_prof: prof, p_dream: dream });
   N.bot = (code, add) => rpc('rr_bot', { p_token: N.token, p_code: code, p_add: add });
-  N.push = (code, ver, state, status) => rpc('rr_push', { p_token: N.token, p_code: code, p_ver: ver, p_state: state, p_status: status || null });
   N.match = mode => rpc('rr_match', { p_token: N.token, p_mode: mode });
   N.unmatch = () => rpc('rr_unmatch', { p_token: N.token });
-  N.finish = (code, awards, winner) => rpc('rr_finish', { p_token: N.token, p_code: code, p_awards: awards.map(a => ({ pid: a.pid, key: a.key })), p_winner: winner || null });
-  N.live = (code, pid, key) => rpc('rr_award_live', { p_token: N.token, p_code: code, p_pid: pid, p_key: key });
-  N.cpuGame = won => N.token ? rpc('rr_cpu_game', { p_token: N.token, p_won: !!won }) : null;
+  // every online move goes to the game server, which checks it and computes the result
+  N.play = async (code, op, a) => {
+    try { const r = await fetch(URL + '/functions/v1/play', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify({ token: N.token, code, op, a: a || {} }) }); return await r.json(); }
+    catch (e) { return { err: 'אין חיבור לאינטרנט' }; }
+  };
   N.room = async code => { if (!ok()) return null; try { const { data } = await sb.from('rooms').select('*').eq('code', code).maybeSingle(); return data; } catch (e) { return null; } };
   N.listen = (code, cb) => {
     N.stop(); if (!ok()) return;
