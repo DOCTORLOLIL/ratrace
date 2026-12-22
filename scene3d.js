@@ -2,6 +2,8 @@
    Same API as the 2D views: sync(S), play(S, prev, done), plus dispose(). If 3D can't start, the game keeps the 2D views. */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COL = { opp: '#1f8a5c', doodad: '#c8202f', market: '#1f4e9c', pay: '#e0a100', charity: '#d4537e', baby: '#00a383', down: '#5b5b5b',
@@ -64,6 +66,30 @@ function drawDisk(cv, B, W) {
 }
 function shade(hex, p) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const f = v => Math.max(0, Math.min(255, Math.round(v + (p < 0 ? v * p : (255 - v) * p)))); return '#' + ((f(r) << 16) | (f(g) << 8) | f(b)).toString(16).padStart(6, '0'); }
 
+// ---------- the real mouse model (European Field Mouse by ichbin1nasenbaer, CGTrader), loaded once ----------
+let mouseModel = null;
+function loadMouse() {
+  if (mouseModel) return mouseModel;
+  const tl = new THREE.TextureLoader(), base = 'assets/mouse/';
+  const tex = f => { const t = tl.load(base + f); t.colorSpace = f === 'diffuse.jpg' ? THREE.SRGBColorSpace : THREE.NoColorSpace; return t; };
+  const mat = new THREE.MeshStandardMaterial({ map: tex('diffuse.jpg'), roughnessMap: tex('roughness.jpg'), bumpMap: tex('bump.jpg'), bumpScale: 0.6, roughness: 1, metalness: 0 });
+  return mouseModel = new FBXLoader().loadAsync(base + 'mouse.fbx').then(obj => {
+    obj.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+    return obj;
+  });
+}
+// a copy of the model fitted to a body length, lying along the X axis, standing on y = 0
+function fitMouse(src, length) {
+  const obj = skClone(src); // each scene gets its own copy with its own skeleton
+  const box = new THREE.Box3().setFromObject(src), sz = box.getSize(new THREE.Vector3());
+  const along = sz.z > sz.x ? 'z' : 'x', len = Math.max(sz.x, sz.z), k = length / len;
+  const holder = new THREE.Group(), inner = new THREE.Group(); holder.add(inner); inner.add(obj);
+  if (along === 'z') inner.rotation.y = Math.PI / 2;
+  inner.scale.setScalar(k);
+  const c = box.getCenter(new THREE.Vector3()); obj.position.set(-c.x, -box.min.y, -c.z);
+  return { holder, obj, along };
+}
+
 // ---------- the hamster wheel and the mouse ----------
 function hamster(scene) {
   const g = new THREE.Group(); scene.add(g);
@@ -103,10 +129,24 @@ function hamster(scene) {
     const paw = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), pink); paw.scale.set(1.4, 0.6, 1); paw.position.y = -0.29; pivot.add(paw);
     legs.push(pivot);
   }
-  let run = 0, spin = 0;
+  let run = 0, spin = 0, mixer = null, acts = null, cur = null, last = 0;
+  loadMouse().then(src => {
+    const { holder, obj } = fitMouse(src, 1.7);
+    holder.position.set(0, -0.62, 0);
+    m.children.slice().forEach(ch => { ch.visible = false; });
+    m.add(holder);
+    mixer = new THREE.AnimationMixer(obj);
+    const clips = src.animations || [], find = re => clips.find(c => re.test(c.name));
+    const runC = find(/Running close/i) || find(/Gallop/i) || clips[0], idleC = find(/Chilling on Ground/i) || find(/Chilling/i) || clips[0];
+    acts = { run: runC && mixer.clipAction(runC), idle: idleC && mixer.clipAction(idleC) };
+    cur = acts.idle || acts.run; if (cur) cur.play();
+    legs.length = 0; tail.visible = false;
+  }).catch(e => console.warn('mouse model not loaded', e));
+  const swap = a => { if (!acts || !a || a === cur) return; a.reset().play(); if (cur) cur.crossFadeTo(a, 0.25, false); cur = a; };
   return { group: g, wheel, mouse: m, RW,
-    set running(v) { run = v ? 1 : 0; },
+    set running(v) { run = v ? 1 : 0; if (acts) swap(run ? acts.run : acts.idle); },
     tick(t, speed) {
+      if (mixer) { const dt = last ? Math.min(0.05, t - last) : 0; last = t; mixer.update(dt * (run ? 1.6 : 1)); }
       const s = run ? (speed ?? 1) : 0;
       legs.forEach((l, i) => { l.rotation.z = run ? Math.sin(t * 22 + (i % 2 ? 0 : Math.PI) + (i > 1 ? Math.PI / 2 : 0)) * 0.9 : Math.sin(t * 2 + i) * 0.05; });
       m.position.y = -RW + 0.62 + (run ? Math.abs(Math.sin(t * 22)) * 0.06 : Math.sin(t * 2) * 0.01);
