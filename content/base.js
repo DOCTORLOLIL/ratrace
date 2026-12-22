@@ -2592,7 +2592,7 @@ const RR_CONTENT={
   "down_turns": 2,
   "max_kids": 3,
   "ft_mult": 100,
-  "ft_goal": 50000,
+  "ft_goal": 100000,
   "ft_charity": 100000,
   "small_max_down": 5000
  }
