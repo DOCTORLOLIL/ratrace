@@ -13,7 +13,7 @@ const RR = (function () {
   function newPlayer(C, i, def) {
     const r = C.professions[def.prof ?? i % C.professions.length];
     return {
-      id: def.id || 'p' + i, name: def.name || 'שחקן ' + (i + 1), prof: r.name, bot: !!def.bot,
+      id: def.id || 'p' + i, uid: def.uid || null, name: def.name || 'שחקן ' + (i + 1), prof: r.name, bot: !!def.bot, quit: false, missed: 0,
       salary: r.salary, taxes: r.taxes, exp: { home: r.home, school: r.school, car: r.car, cc: r.cc, retail: r.retail, other: r.other },
       liab: { home: r.L_home, school: r.L_school, car: r.L_car, cc: r.L_cc, retail: r.L_retail }, perChild: r.child,
       kids: 0, cash: r.cash, loan: 0, assets: [], stocks: [], debts: [], pos: 0, charity: 0, down: 0,
@@ -104,7 +104,7 @@ const RR = (function () {
   /* ---------- actions ---------- */
   function act(S, C, pid, type, a) {
     a = a || {};
-    const p = S.players.find(x => x.id === pid); if (!p) return { err: 'אין שחקן' };
+    const p = S.players.find(x => x.id === pid); if (!p || p.quit) return { err: 'אין שחקן' };
     if (S.winner) return { err: 'המשחק הסתיים' };
     const mine = S.players[S.cur] === p, card = S.card && (S.card.deck === 'small' || S.card.deck === 'big') ? C[S.card.deck].find(x => x.id === S.card.id) : null;
     switch (type) {
@@ -188,7 +188,9 @@ const RR = (function () {
     return { err: 'פעולה לא מוכרת' };
   }
   function win(S, p, how) { p.won = true; S.winner = { id: p.id, how }; S.phase = 'over'; stat(p, 'win', 0); log(S, p, 'ניצח!', 0); }
-  function next(S, C) { S.card = null; S.dice = []; S.cur = (S.cur + 1) % S.players.length; if (S.cur === 0) S.round++; S.phase = 'roll'; return { ok: 1 }; }
+  function next(S, C) { S.card = null; S.dice = []; let k = 0; do { S.cur = (S.cur + 1) % S.players.length; if (S.cur === 0) S.round++; } while (S.players[S.cur].quit && ++k < S.players.length); S.phase = 'roll'; S.turnAt = Date.now(); return { ok: 1 }; }
+  // a player leaves the game for good; if one player is left, they win
+  function quit(S, C, pid) { const p = S.players.find(x => x.id === pid); if (!p || p.quit || S.winner) return; p.quit = true; log(S, p, 'פרש מהמשחק', 0); const left = S.players.filter(x => !x.quit); if (left.length === 1) { win(S, left[0], 'quit'); return; } if (S.players[S.cur] === p) next(S, C); }
 
   /* ---------- simple bot ---------- */
   function bot(S, C) {
@@ -217,6 +219,6 @@ const RR = (function () {
     }
   }
 
-  return { create, act, calc, bot, EK, LK };
+  return { create, act, calc, bot, quit, EK, LK };
 })();
 if (typeof module !== 'undefined') module.exports = RR;
