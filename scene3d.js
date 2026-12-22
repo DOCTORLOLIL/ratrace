@@ -22,7 +22,7 @@ const wait = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
 
 // ---------- shared stage: renderer, lights, gold environment, render loop ----------
 function stage(el, cls, aspect, camPos, look) {
-  el.innerHTML = `<div class="${cls}" style="position:relative;width:100%;aspect-ratio:${aspect}"><canvas style="width:100%;height:100%;display:block"></canvas><div class="bub" hidden></div></div>`;
+  el.innerHTML = `<div class="${cls}" style="position:relative;aspect-ratio:${aspect}"><canvas style="width:100%;height:100%;display:block"></canvas><div class="bub" hidden></div></div>`;
   const box = el.firstElementChild, canvas = box.querySelector('canvas');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
