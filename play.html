@@ -66,9 +66,9 @@ b.m,.m b{color:var(--g3)}
 .bulb0{animation:bl 1s steps(1) infinite}.bulb1{animation:bl 1s steps(1) infinite .5s}@keyframes bl{50%{fill:#ffd76a}}
 /* luxury card */
 .lux{perspective:900px;margin:8px 0;position:relative}
-.lux>.card{position:relative;margin:0;padding:16px 16px 14px;border-radius:18px;background:radial-gradient(120% 90% at 50% 0%,#1d3271,#0c1638);border:3px solid transparent;background-clip:padding-box;box-shadow:0 14px 34px #000a}
-.lux>.card::before{content:'';position:absolute;inset:-3px;border-radius:20px;padding:3px;background:var(--gold);background-size:200% 200%;animation:sheen 5s linear infinite;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
-.lux>.card::after{content:'';position:absolute;inset:6px;border-radius:13px;border:1px solid #e2b93b55;pointer-events:none}
+.lux .card{position:relative;margin:0;padding:16px 16px 14px;border-radius:18px;background:radial-gradient(120% 90% at 50% 0%,#1d3271,#0c1638);border:3px solid transparent;background-clip:padding-box;box-shadow:0 14px 34px #000a}
+.lux .card::before{content:'';position:absolute;inset:-3px;border-radius:20px;padding:3px;background:var(--gold);background-size:200% 200%;animation:sheen 5s linear infinite;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.lux .card::after{content:'';position:absolute;inset:6px;border-radius:13px;border:1px solid #e2b93b55;pointer-events:none}
 .lux .small{color:#d9c48a;letter-spacing:.5px}
 .lux b.t{font-size:22px;font-weight:900;background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lux .txt{font-size:18px;margin:6px 0 8px;color:#f4eedb}
@@ -111,13 +111,27 @@ b.m,.m b{color:var(--g3)}
 .lb .r:first-child{border:2px solid var(--g4)}
 .lb .n{font-size:30px;font-weight:900;text-align:center}
 .lb .bd{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.lb .bd span{background:#16264f;border-radius:10px;padding:2px 8px;font-size:14px}
+
+/* 3D views */
+.wh3{width:min(94vw,460px);margin:auto}.tr3{width:min(96vw,640px);margin:auto}
+.in3{width:min(78vw,340px);margin:auto}
+#v3d{min-width:64px}
+/* cards: a real card with a gold back that flips over as it lands */
+.lux .fl{position:relative;transform-style:preserve-3d}
+.lux .fl>.card{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.lux .fl>.back{position:absolute;inset:0;border-radius:18px;transform:rotateY(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden;background:repeating-linear-gradient(45deg,#c9a227 0 10px,#e7c25a 10px 20px);box-shadow:inset 0 0 0 6px #7a5410,inset 0 0 0 9px #fff3c4,0 14px 34px #000a;display:grid;place-items:center;font-size:64px}
+.lux.fly .fl{animation:flip 1.05s cubic-bezier(.2,.8,.25,1) both}
+.lux.fly>.fl>.card{animation:none}
+@keyframes flip{0%{transform:translate3d(-110vw,-50vh,-400px) rotateZ(-30deg) rotateY(540deg) scale(.5);opacity:0}25%{opacity:1}70%{transform:translate3d(0,-20px,120px) rotateZ(2deg) rotateY(190deg) scale(1.05)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="top"><b class="gt">מרוץ העכברים</b><span id="status"></span><span class="row" style="margin:0"><button class="btn ghost" id="mute">צליל</button><button class="btn ghost" id="exit" hidden>יציאה</button></span></div>
+<div class="top"><b class="gt">מרוץ העכברים</b><span id="status"></span><span class="row" style="margin:0"><button class="btn ghost" id="v3d" hidden>3D</button><button class="btn ghost" id="mute">צליל</button><button class="btn ghost" id="exit" hidden>יציאה</button></span></div>
 <div id="stage" hidden></div>
 <main class="wrap" id="app"></main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="scene3d.js"></script>
 <script src="shabbat.js"></script>
 <script src="content/base.js"></script>
 <script src="content/texts.js"></script>
@@ -154,17 +168,25 @@ const SAVE='rr.save';
 const loadSave=()=>{try{const x=JSON.parse(localStorage.getItem(SAVE)||'null');return x&&x.S&&!x.S.winner?x:null}catch(e){return null}};
 const writeSave=()=>{if(ON)return;try{if(S&&!S.winner)localStorage.setItem(SAVE,JSON.stringify({mode:MODE,S,t:Date.now()}));else localStorage.removeItem(SAVE)}catch(e){}};
 const exitBtn=document.getElementById('exit');
-function views(){stage.innerHTML='<div id="wv"></div><div id="tv"></div>';V=Wheel(document.getElementById('wv'),C,COLORS);T=Track(document.getElementById('tv'),C,COLORS)}
-function setMode(m){MODE=m;try{localStorage.setItem('rr.mode',m)}catch(e){}C=RR_version(RR_CONTENT,RR_TEXTS,m);V=null;T=null}
+const use3d=()=>!!window.RR3D&&(()=>{try{return localStorage.getItem('rr.3d')!=='0'}catch(e){return true}})();
+function views(){[V,T].forEach(x=>x&&x.dispose&&x.dispose());V=T=null;stage.innerHTML='<div id="wv"></div><div id="tv"></div>';const wv=document.getElementById('wv'),tv=document.getElementById('tv');
+ if(use3d()){try{V=RR3D.Wheel3D(wv,C,COLORS);T=RR3D.Track3D(tv,C,COLORS)}catch(e){V=T=null}}
+ if(!V||!T){V=Wheel(wv,C,COLORS);T=Track(tv,C,COLORS)}}
+const v3d=document.getElementById('v3d');
+const show3dBtn=()=>{v3d.hidden=!window.RR3D;v3d.textContent=use3d()?'3D ✓':'3D'};
+addEventListener('rr3d',()=>{show3dBtn();if(!S&&SCR==='intro')setup();else if(S){views();render()}});
+v3d.onclick=()=>{try{localStorage.setItem('rr.3d',use3d()?'0':'1')}catch(e){}show3dBtn();if(S){views();(S.players[S.cur].fast?T:V).sync(S);render()}else setup()};
+function setMode(m){MODE=m;try{localStorage.setItem('rr.mode',m)}catch(e){}C=RR_version(RR_CONTENT,RR_TEXTS,m);[V,T].forEach(x=>x&&x.dispose&&x.dispose());V=null;T=null}
 function startGame(defs){S=RR.create(C,defs,Date.now());lastCard='';views();stage.hidden=false;exitBtn.hidden=false;V.sync(S);writeSave();render()}
 function resume(x){setMode(x.mode||'adult');S=x.S;lastCard='';views();stage.hidden=false;exitBtn.hidden=false;render()}
 const MINI=`<svg class="mini" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a5410"/><stop offset=".3" stop-color="#fff3c4"/><stop offset=".55" stop-color="#d9b23f"/><stop offset="1" stop-color="#7a5410"/></linearGradient></defs><circle cx="100" cy="100" r="96" fill="url(#mg)"/>${Array.from({length:12},(_,i)=>{const a=i*Math.PI/6,b=a+Math.PI/6,c=['#1f4e9c','#c8202f','#1f7a5c','#d4537e','#e0a100','#6b3fb8'][i%6];return `<path d="M100 100 L${100+86*Math.sin(a)} ${100-86*Math.cos(a)} A86 86 0 0 1 ${100+86*Math.sin(b)} ${100-86*Math.cos(b)}Z" fill="${c}" stroke="#f6e2b3" stroke-width="1.5"/>`}).join('')}<circle cx="100" cy="100" r="44" fill="#0c1638" stroke="url(#mg)" stroke-width="6"/><text x="100" y="117" text-anchor="middle" font-size="46">🐭</text></svg>`;
 let FLOW='local',matchTimer=null;
 const meChip=()=>NET.me?`<div class="small">מחובר: <b>${esc(NET.me.name)}</b> · ${RRScore.title(NET.me.pts)} · <span class="m">${NET.me.pts.toLocaleString('en-US')}</span> נקודות</div>`:'';
 const H2=t=>`<h2 class="logo gt" style="font-size:clamp(34px,8vw,56px)">${t}</h2>`;
-function setup(){stage.hidden=true;exitBtn.hidden=true;status.textContent=NET.me?NET.me.name:'';clearTimeout(matchTimer);const sv=loadSave(),liveRoom=NET.token&&NET.savedRoom();
-if(SCR==='intro'){app.innerHTML=`<div class="scr intro fade">${MINI}<h1 class="logo gt">מרוץ העכברים</h1><div class="glowline"></div><div class="sub">צאו מהמרוץ. הגשימו את החלום.</div>${meChip()}
-<div class="row" style="justify-content:center;flex-direction:column;align-items:center">${liveRoom?`<button class="btn" data-s="rejoin">חזרה למשחק החי</button>`:''}<button class="btn" data-s="online">🌍 משחק אונליין</button><button class="btn ghost" data-s="local">משחק על המכשיר</button>${sv?`<button class="btn ghost" data-s="resume">המשך משחק שמור</button>`:''}<button class="btn ghost" data-s="board">🏆 טבלת שיאים</button>${NET.me?`<button class="btn ghost" data-s="logout" style="min-height:44px;font-size:16px">התנתקות</button>`:''}</div></div>`}
+let INTRO=null;
+function setup(){if(INTRO){INTRO.dispose();INTRO=null}show3dBtn();stage.hidden=true;exitBtn.hidden=true;status.textContent=NET.me?NET.me.name:'';clearTimeout(matchTimer);const sv=loadSave(),liveRoom=NET.token&&NET.savedRoom();
+if(SCR==='intro'){app.innerHTML=`<div class="scr intro fade">${use3d()?'<div id="in3"></div>':MINI}<h1 class="logo gt">מרוץ העכברים</h1><div class="glowline"></div><div class="sub">צאו מהמרוץ. הגשימו את החלום.</div>${meChip()}
+<div class="row" style="justify-content:center;flex-direction:column;align-items:center">${liveRoom?`<button class="btn" data-s="rejoin">חזרה למשחק החי</button>`:''}<button class="btn" data-s="online">🌍 משחק אונליין</button><button class="btn ghost" data-s="local">משחק על המכשיר</button>${sv?`<button class="btn ghost" data-s="resume">המשך משחק שמור</button>`:''}<button class="btn ghost" data-s="board">🏆 טבלת שיאים</button>${NET.me?`<button class="btn ghost" data-s="logout" style="min-height:44px;font-size:16px">התנתקות</button>`:''}</div></div>`;{const el=document.getElementById('in3');if(el){try{INTRO=RR3D.Intro3D(el,C)}catch(e){el.outerHTML=MINI}}}}
 else if(SCR==='login'){app.innerHTML=`<div class="scr fade">${H2('כניסה')}<div class="panel setup" style="max-width:420px"><p style="margin-top:0">שם וקוד סודי של 4 ספרות. שם חדש? נרשמים אוטומטית. <b>זכרו את הקוד.</b></p>
 <div class="row"><input id="ln" placeholder="השם שלך" maxlength="20" style="flex:1" value="${esc(NET.lastName||'')}"></div><div class="row"><input id="lp" placeholder="קוד: 4 ספרות" inputmode="numeric" maxlength="4" type="password" style="flex:1;letter-spacing:6px"></div>
 <div class="err" id="le">${esc(err)}</div><div class="row"><button class="btn" id="lgo" style="flex:1">כניסה</button></div></div><button class="btn ghost" data-s="intro">חזרה</button></div>`;err='';
@@ -220,7 +242,7 @@ exitBtn.onclick=()=>{const m=document.createElement('div');m.className='modal';i
 if(ON){leaveOnline();return render()}m.innerHTML=`<div class="panel fade"><h3>לצאת מהמשחק?</h3><p>המשחק נשמר, ואפשר להמשיך אותו מאותה נקודה ממסך הפתיחה.</p><div class="row" style="justify-content:center"><button class="btn" data-x="1">שמירה ויציאה</button><button class="btn ghost" data-x="0">המשך לשחק</button></div></div>`;document.body.append(m);m.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;m.remove();if(b.dataset.x==='1'){clearTimeout(botTimer);writeSave();S=null;SCR='intro';render()}}};
 let annQ=[],annOn=false;
 function announce(list){if(!list||!list.length)return;annQ.push(...list);if(!annOn)nextAnn()}
-function nextAnn(){const a=annQ.shift();if(!a){annOn=false;return}annOn=true;play('ding');const m=document.createElement('div');m.className='ann';m.innerHTML=`<div class="lux fly">${trail()}<div class="card"><div class="small">תג חדש ל${esc(a.who)}</div><div class="ic">${a.icon}</div><b class="t">${esc(a.name)}</b><div class="pts"><span class="m gt">+${a.pts}</span></div><div class="small">נקודות</div></div></div>`;document.body.append(m);let done=false;const close=()=>{if(done)return;done=true;m.remove();setTimeout(nextAnn,150)};m.onclick=close;setTimeout(close,2600)}
+function nextAnn(){const a=annQ.shift();if(!a){annOn=false;return}annOn=true;play('ding');const m=document.createElement('div');m.className='ann';m.innerHTML=`<div class="lux fly">${trail()}<div class="fl"><div class="back">🏅</div><div class="card"><div class="small">תג חדש ל${esc(a.who)}</div><div class="ic">${a.icon}</div><b class="t">${esc(a.name)}</b><div class="pts"><span class="m gt">+${a.pts}</span></div><div class="small">נקודות</div></div></div></div>`;document.body.append(m);let done=false;const close=()=>{if(done)return;done=true;m.remove();setTimeout(nextAnn,150)};m.onclick=close;setTimeout(close,2600)}
 window.RRannounce=announce;
 /* ---------- online play ---------- */
 let ON=null;// {code, ver, room}
@@ -288,7 +310,7 @@ const board=B.map((s,i)=>{const t=p.fast?s.t:s;return `<div class="sp ${p.fast?(
 const c=RR.calc(p);const ck=S.card?[S.round,S.cur,S.card.deck,S.card.id??S.card.idx].join(':'):'',ch=cardHTML(),fly=!!ch&&ck!==lastCard&&!busy;if(!busy)lastCard=ck;if(fly)play('whoosh');if(!busy)writeSave();
 app.innerHTML=`${S.winner?`<div class="panel fade" style="text-align:center"><h2 class="logo gt" style="font-size:44px">🏆 ${esc(S.players.find(x=>x.id===S.winner.id).name)} ניצח!</h2>${S.winner.how==='quit'?'<p>היריבים פרשו.</p>':''}${ON&&S.events&&S.events.length?`<div class="row" style="justify-content:center">${Object.entries(S.events.reduce((m,a)=>(m[a.pid]=(m[a.pid]||0)+a.pts,m),{})).map(([pid,v])=>`<span class="pl" style="margin:0">${esc((S.players.find(o=>o.uid===pid)||{}).name)}: <b class="gt m">+${v}</b></span>`).join('')}</div>`:''}${!ON&&RRScore.vsCpu(S)?'<p class="small">משחק מול המחשב: נספר בטבלה כמשחק נגד המחשב, בלי נקודות.</p>':''}<div class="row" style="justify-content:center"><button class="btn" data-a="new">משחק חדש</button><button class="btn ghost" data-a="board">🏆 טבלת שיאים</button></div></div>`:''}
 <p class="small">${p.fast?'המסלול המהיר':'מרוץ העכברים'} · הלוח של ${esc(p.name)}</p>${V?'':`<div class="board">${board}</div>`}
-<div class="grid"><div class="panel"><h3>${esc(p.name)}${p.bot?' (מחשב)':''}</h3>${ch?`<div class="lux ${fly?'fly':''}">${fly?trail():''}${ch}</div>`:''}<div class="err">${esc(err)}</div><div class="row">${S.winner?'':busy||waiting?'<span class="small">…</span>':p.bot||p.away?(sellers().length?'':`<span class="small">${p.away?esc(p.name)+' לא כאן, המחשב משחק במקומו…':'המחשב משחק…'}</span>`):mineP(p)?actionsHTML(p):`<span class="small">התור של ${esc(p.name)}…</span>`}</div>${sellersHTML()}
+<div class="grid"><div class="panel"><h3>${esc(p.name)}${p.bot?' (מחשב)':''}</h3>${ch?`<div class="lux ${fly?'fly':''}">${fly?trail():''}<div class="fl">${ch}<div class="back">🐭</div></div></div>`:''}<div class="err">${esc(err)}</div><div class="row">${S.winner?'':busy||waiting?'<span class="small">…</span>':p.bot||p.away?(sellers().length?'':`<span class="small">${p.away?esc(p.name)+' לא כאן, המחשב משחק במקומו…':'המחשב משחק…'}</span>`):mineP(p)?actionsHTML(p):`<span class="small">התור של ${esc(p.name)}…</span>`}</div>${sellersHTML()}
 ${mineP(p)&&!p.bot&&!p.fast&&c.pas>c.exp?'<div class="row"><button class="btn" data-a="fast">יציאה למסלול המהיר!</button></div>':''}
 ${mineP(p)&&!p.bot&&!p.fast?`<div class="row"><button class="btn ghost" data-a="loan">הלוואה ${M(C.rules.loan_unit)}</button><button class="btn ghost" data-a="repay">החזר ${M(C.rules.loan_unit)}</button></div>`:''}
 <h3 style="margin-top:14px">יומן</h3><div class="log">${S.log.slice(-25).reverse().map(e=>`<div>${esc((S.players.find(x=>x.id===e.p)||{}).name||'')} · ${esc(e.text)} ${e.amt?`<b class="m">${S2(e.amt)}</b>`:''}</div>`).join('')}</div></div>
