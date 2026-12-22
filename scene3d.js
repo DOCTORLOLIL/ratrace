@@ -141,7 +141,7 @@ function wheelScene(st, C) {
     const w = Math.PI * 2 / n; hot = new THREE.Mesh(new THREE.RingGeometry(R * 0.32, R * 0.99, 24, 1, Math.PI / 2 - w / 2, w), hotMat); hot.position.z = 0.03; diskG.add(hot);
   }
   document.fonts && document.fonts.ready.then(() => { if (board) { drawDisk(cv, board, W); tex.needsUpdate = true; } });
-  const ham = hamster(scene); ham.group.position.set(0, -0.95, 2.4); ham.group.scale.setScalar(0.95);
+  const ham = hamster(scene); ham.group.position.set(0, -1.25, 2.4); ham.group.scale.setScalar(0.95);
   const floor = new THREE.Mesh(new THREE.CylinderGeometry(9, 9.4, 0.5, 96), new THREE.MeshPhysicalMaterial({ color: 0x0a1230, metalness: 0.2, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 }));
   floor.position.y = -4.4; floor.receiveShadow = true; scene.add(floor);
   const edge = new THREE.Mesh(new THREE.TorusGeometry(9.2, 0.09, 12, 160), gold()); edge.rotation.x = Math.PI / 2; edge.position.y = -4.15; scene.add(edge);
